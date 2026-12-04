@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/routes.dart';
+import '../controllers/auth_validation.dart';
 import '../controllers/demo_auth_controller.dart';
+import '../widgets/auth_scaffold.dart';
+import '../widgets/google_sign_in_button.dart';
+import '../widgets/password_field.dart';
 
 class AuthFormPage extends StatefulWidget {
   const AuthFormPage({super.key, required this.isSignup});
+
   final bool isSignup;
 
   @override
@@ -17,127 +21,162 @@ class _AuthFormPageState extends State<AuthFormPage> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _confirm = TextEditingController();
-  bool _hidePassword = true;
+  final _confirmation = TextEditingController();
 
   @override
   void dispose() {
-    for (final controller in [_name, _email, _password, _confirm]) {
-      controller.dispose();
-    }
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirmation.dispose();
     super.dispose();
   }
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
-    demoAuth.begin(email: _email.text, name: widget.isSignup ? _name.text : '');
+    final router = GoRouter.of(context);
     _password.clear();
-    _confirm.clear();
-    context.push(AppRoutes.verify);
+    _confirmation.clear();
+    if (widget.isSignup) {
+      demoAuth.startRegistration(router, _name.text, _email.text);
+    } else {
+      demoAuth.signIn(router, _email.text);
+    }
+  }
+
+  Future<void> _continueWithGoogle() async {
+    final message = await demoAuth.continueWithGoogle();
+    if (!mounted || message == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.isSignup ? 'Sign up' : 'Log in')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Parent demo • Use made-up details. Passwords are not checked against an account or saved.',
-                  ),
-                  const SizedBox(height: 24),
-                  if (widget.isSignup) ...[
-                    TextFormField(
-                      controller: _name,
-                      decoration: const InputDecoration(labelText: 'Name'),
-                      textCapitalization: TextCapitalization.words,
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Enter a name'
-                          : null,
+  Widget build(BuildContext context) {
+    final isSignup = widget.isSignup;
+    return AuthScaffold(
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthHeading(
+              isSignup ? 'Create your account' : 'Sign in',
+              description: isSignup
+                  ? 'Enter your details to get started with NovaSys.'
+                  : 'Welcome back to NovaSys.',
+            ),
+            const SizedBox(height: 24),
+            if (isSignup) ...[
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
+                decoration: const InputDecoration(labelText: 'Full name'),
+                validator: AuthValidation.name,
+              ),
+              const SizedBox(height: 16),
+            ],
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email'),
+              validator: AuthValidation.email,
+            ),
+            const SizedBox(height: 16),
+            PasswordField(
+              controller: _password,
+              label: 'Password',
+              validator: isSignup
+                  ? AuthValidation.password
+                  : (value) =>
+                        (value ?? '').isEmpty ? 'Enter your password' : null,
+            ),
+            if (isSignup) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'At least ${AuthValidation.minimumPasswordLength} characters',
+                style: TextStyle(color: authMuted),
+              ),
+              const SizedBox(height: 16),
+              PasswordField(
+                controller: _confirmation,
+                label: 'Confirm password',
+                validator: (value) =>
+                    value == _password.text ? null : 'Passwords must match',
+              ),
+              const SizedBox(height: 12),
+              FormField<bool>(
+                initialValue: false,
+                validator: (value) => value == true
+                    ? null
+                    : 'Accept the Terms and Privacy Policy to continue',
+                builder: (field) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text(
+                        'I agree to the Terms and Privacy Policy',
+                      ),
+                      value: field.value,
+                      onChanged: field.didChange,
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  TextFormField(
-                    controller: _email,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    validator: (value) =>
-                        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                            .hasMatch(value?.trim() ?? '')
-                        ? null
-                        : 'Enter a valid email',
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _hidePassword,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      suffixIcon: IconButton(
-                        tooltip: _hidePassword
-                            ? 'Show password'
-                            : 'Hide password',
-                        onPressed: () =>
-                            setState(() => _hidePassword = !_hidePassword),
-                        icon: Icon(
-                          _hidePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                    if (field.errorText case final error?)
+                      Text(
+                        error,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
                         ),
                       ),
-                    ),
-                    validator: (value) => (value?.length ?? 0) < 6
-                        ? 'Use at least 6 characters for this demo'
-                        : null,
-                  ),
-                  if (widget.isSignup) ...[
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _confirm,
-                      obscureText: _hidePassword,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Confirm password',
-                      ),
-                      validator: (value) => value != _password.text
-                          ? 'Passwords must match'
-                          : null,
-                    ),
                   ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _submit,
-                    child: const Text('Continue to verification'),
+                ),
+              ),
+            ] else
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => demoAuth.openRecovery(GoRouter.of(context)),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _submit,
+              child: Text(isSignup ? 'Create account' : 'Sign in'),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(child: Divider(color: authBorder)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('or', style: TextStyle(color: authMuted)),
                   ),
-                  TextButton(
-                    onPressed: () => context.pushReplacement(
-                      widget.isSignup ? AppRoutes.login : AppRoutes.signup,
-                    ),
-                    child: Text(
-                      widget.isSignup
-                          ? 'Already have an account? Log in'
-                          : 'New here? Create account',
-                    ),
-                  ),
+                  Expanded(child: Divider(color: authBorder)),
                 ],
               ),
             ),
-          ),
+            GoogleSignInButton(onPressed: _continueWithGoogle),
+            TextButton(
+              onPressed: () =>
+                  demoAuth.switchForm(GoRouter.of(context), isSignup: isSignup),
+              child: Text(
+                isSignup
+                    ? 'Already have an account? Sign in'
+                    : 'Create account',
+              ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
