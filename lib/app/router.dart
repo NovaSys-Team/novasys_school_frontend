@@ -1,6 +1,10 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/models/email_verification.dart';
 import '../features/auth/views/auth_form_page.dart';
+import '../features/auth/views/complete_profile_page.dart';
+import '../features/auth/views/forgot_password_page.dart';
+import '../features/auth/views/reset_password_page.dart';
 import '../features/auth/views/splash_page.dart';
 import '../features/auth/views/verify_page.dart';
 import '../features/auth/views/welcome_page.dart';
@@ -34,7 +38,33 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.verify,
-      builder: (context, state) => const VerifyPage(),
+      redirect: (context, state) =>
+          state.extra is EmailVerification ? null : AppRoutes.welcome,
+      builder: (context, state) =>
+          VerifyPage(details: state.extra! as EmailVerification),
+    ),
+    GoRoute(
+      path: AppRoutes.completeProfile,
+      redirect: (context, state) => switch (state.extra) {
+        EmailVerification(purpose: EmailVerificationPurpose.registration) =>
+          null,
+        _ => AppRoutes.signup,
+      },
+      builder: (context, state) =>
+          CompleteProfilePage(details: state.extra! as EmailVerification),
+    ),
+    GoRoute(
+      path: AppRoutes.forgotPassword,
+      builder: (context, state) => const ForgotPasswordPage(),
+    ),
+    GoRoute(
+      path: AppRoutes.resetPassword,
+      redirect: (context, state) => switch (state.extra) {
+        EmailVerification(purpose: EmailVerificationPurpose.passwordRecovery) =>
+          null,
+        _ => AppRoutes.forgotPassword,
+      },
+      builder: (context, state) => const ResetPasswordPage(),
     ),
     ShellRoute(
       builder: (context, state, child) =>

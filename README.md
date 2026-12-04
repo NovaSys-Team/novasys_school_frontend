@@ -5,15 +5,18 @@ and iOS. Driver screens are not implemented yet.
 
 ## Demo flow
 
-Splash -> Welcome -> Sign up or Log in -> Verify -> Home.
+Splash -> Welcome -> Create account -> Verify email -> Complete profile -> Home.
+The Sign in screen opens Home after local validation. Forgot password opens the
+same verification screen in recovery mode, then lets you enter a new password
+before returning to Sign in.
 The bottom menu opens Home, Trips, Notifications, and More. More includes
 **End demo session**, which clears local state and returns to Welcome.
 
-Use made-up details (for example parent@example.test), any password of at least
-six characters, and the displayed verification code **123456**. Sign up also
-requires a name and matching confirmation. No real account is created, password
-authenticated, or email sent. Resend only shows a demo message. Password inputs
-are cleared on submission and are not stored by the demo controller.
+Use fictional details and enter any six digits on the verification screen.
+Registration and reset require a password of at least eight characters and
+matching confirmation. The resend button restarts a local countdown. Profile
+details and an optional locally selected photo are held in memory. No accounts
+or passwords are stored, and no verification emails are sent.
 
 State lives in memory and resets when the app restarts. Routes are intentionally
 unguarded for UI development; this is not a production authentication system.
@@ -46,9 +49,9 @@ flutter test
 ```
 
 Use an Android device or emulator. iOS builds require macOS with Xcode.
-Widget tests cover sign-up validation, incorrect/correct verification, login,
-bottom tabs, session reset, missing verification state, and a small viewport
-with a keyboard inset.
+Widget tests cover registration validation, verification input and resend,
+profile handoff, password recovery, login on a small viewport with keyboard
+insets, bottom tabs, and session reset.
 
-Dependencies remain Flutter, go_router, cupertino_icons, flutter_test, and
-flutter_lints. No additional packages or custom assets are required.
+The mobile profile photo control uses image_picker for local camera and gallery
+selection.

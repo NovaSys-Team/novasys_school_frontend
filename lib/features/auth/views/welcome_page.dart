@@ -1,49 +1,136 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/routes.dart';
+import '../controllers/welcome_controller.dart';
+import '../widgets/novasys_brand.dart';
+import '../widgets/welcome_illustration.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
+  static const _teal = Color(0xFF0C7A70);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+  Widget build(BuildContext context) {
+    final controller = WelcomeController(GoRouter.of(context));
+    final textTheme = Theme.of(context).textTheme;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.directions_bus_outlined, size: 80),
-                const SizedBox(height: 32),
-                Text(
-                  'Welcome',
-                  style: Theme.of(context).textTheme.headlineLarge,
+                SizedBox(
+                  height: math.max(
+                    200.0 + MediaQuery.paddingOf(context).top,
+                    math.min(constraints.maxHeight * .62, 560.0),
+                  ),
+                  width: double.infinity,
+                  child: const ColoredBox(
+                    color: Color(0xFF0D393A),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        WelcomeIllustration(),
+                        SafeArea(
+                          bottom: false,
+                          minimum: EdgeInsets.fromLTRB(24, 0, 24, 32),
+                          child: Align(
+                            alignment: AlignmentDirectional.bottomStart,
+                            child: NovaSysBrand(compact: true),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                const Text('Explore the parent school transport experience.'),
-                const SizedBox(height: 24),
-                const Text(
-                  'UI demo only. Use made-up details. No real accounts are created or messages sent.',
-                ),
-                const SizedBox(height: 32),
-                FilledButton(
-                  onPressed: () => context.push(AppRoutes.signup),
-                  child: const Text('Create account'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () => context.push(AppRoutes.login),
-                  child: const Text('Log in'),
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(24, 34, 24, 12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Safe rides to school, every day',
+                          style: textTheme.headlineLarge?.copyWith(
+                            color: const Color(0xFF142F30),
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                            height: 1.23,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Track the van live, get boarding and drop-off alerts, '
+                          'and manage absences and payments in one place.',
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: const Color(0xFF506260),
+                            fontSize: 15,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          onPressed: controller.startRegistration,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _teal,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            textStyle: textTheme.titleSmall?.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text(
+                            'Get started',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: controller.openLogin,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _teal,
+                            side: const BorderSide(color: _teal),
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            textStyle: textTheme.titleSmall?.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text(
+                            'I already have an account',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
