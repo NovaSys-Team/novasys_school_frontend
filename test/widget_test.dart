@@ -86,13 +86,13 @@ void main() {
     await tapText(tester, 'Save profile');
     expect(find.text('Hello, Demo Parent'), findsOneWidget);
     expect(demoAuth.mobile, '+94 77 123 4567');
-    await tester.tap(find.byIcon(Icons.route_outlined).last);
+    await tester.tap(find.byIcon(Icons.location_on_outlined).last);
     await tester.pumpAndSettle();
     expect(find.text('No demo trips yet'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_none).last);
     await tester.pumpAndSettle();
-    expect(find.text('No notifications'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.more_horiz));
+    expect(find.text('Sanuli dropped at home'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     await tapText(tester, 'End demo session');
     expect(find.text('Safe rides to school, every day'), findsOneWidget);
