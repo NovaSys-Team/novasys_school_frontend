@@ -12,6 +12,10 @@ import '../features/more/views/more_page.dart';
 import '../features/parent/views/home_page.dart';
 import '../features/parent/views/notifications_page.dart';
 import '../features/parent/views/trips_page.dart';
+import '../features/parent/models/payment.dart';
+import '../features/parent/views/payments_page.dart';
+import '../features/parent/views/checkout_page.dart';
+import '../features/parent/views/payment_receipt_page.dart';
 import 'routes.dart';
 import 'shell.dart';
 
@@ -66,10 +70,25 @@ final GoRouter appRouter = GoRouter(
       },
       builder: (context, state) => const ResetPasswordPage(),
     ),
+    GoRoute(
+      path: AppRoutes.checkout,
+      builder: (context, state) => const CheckoutPage(),
+    ),
+    GoRoute(
+      path: AppRoutes.receipt,
+      redirect: (context, state) =>
+          state.extra is PaymentTransaction ? null : AppRoutes.payments,
+      builder: (context, state) =>
+          PaymentReceiptPage(payment: state.extra! as PaymentTransaction),
+    ),
     ShellRoute(
       builder: (context, state, child) =>
           AppShell(location: state.uri.path, child: child),
       routes: [
+        GoRoute(
+          path: AppRoutes.payments,
+          builder: (context, state) => const PaymentsPage(),
+        ),
         GoRoute(
           path: AppRoutes.home,
           builder: (context, state) => const HomePage(),

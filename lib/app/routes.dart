@@ -11,4 +11,7 @@ abstract final class AppRoutes {
   static const trips = '/trips';
   static const notifications = '/notifications';
   static const more = '/more';
+  static const payments = '/payments';
+  static const checkout = '/payments/checkout';
+  static const receipt = '/payments/receipt';
 }
