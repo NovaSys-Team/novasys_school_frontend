@@ -16,6 +16,9 @@ import '../features/parent/models/payment.dart';
 import '../features/parent/views/payments_page.dart';
 import '../features/parent/views/checkout_page.dart';
 import '../features/parent/views/payment_receipt_page.dart';
+import '../features/parent/views/support_page.dart';
+import '../features/parent/views/support_ticket_page.dart';
+import '../features/parent/views/support_chat_page.dart';
 import 'routes.dart';
 import 'shell.dart';
 
@@ -80,6 +83,33 @@ final GoRouter appRouter = GoRouter(
           state.extra is PaymentTransaction ? null : AppRoutes.payments,
       builder: (context, state) =>
           PaymentReceiptPage(payment: state.extra! as PaymentTransaction),
+    ),
+    GoRoute(
+      path: AppRoutes.support,
+      builder: (context, state) => const SupportPage(),
+      routes: [
+        GoRoute(
+          path: 'complaint',
+          builder: (context, state) => SupportFormPage(
+            fromChat: state.uri.queryParameters['chat'] == 'true',
+          ),
+        ),
+        GoRoute(
+          path: 'service',
+          builder: (context, state) => const SupportFormPage(service: true),
+        ),
+        GoRoute(
+          path: 'chat',
+          builder: (context, state) => const SupportChatPage(),
+        ),
+        GoRoute(
+          path: 'tickets/:id',
+          builder: (context, state) => SupportTicketPage(
+            id: state.pathParameters['id']!,
+            submitted: state.uri.queryParameters['submitted'] == 'true',
+          ),
+        ),
+      ],
     ),
     ShellRoute(
       builder: (context, state, child) =>

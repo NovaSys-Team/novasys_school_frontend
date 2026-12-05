@@ -25,6 +25,12 @@ class MorePage extends StatelessWidget {
           'Neutral wireframes for team development. No real authentication, tracking, or payments.',
         ),
       ),
+      ListTile(
+        leading: const Icon(Icons.chat_bubble_outline),
+        title: const Text('Help & support', maxLines: 1),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push(AppRoutes.support),
+      ),
       const SizedBox(height: 24),
       OutlinedButton.icon(
         onPressed: () {
