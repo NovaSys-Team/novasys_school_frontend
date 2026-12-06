@@ -12,6 +12,33 @@ class DemoAuthController extends ChangeNotifier {
   String mobile = '';
   ProfileRole? role;
   Uint8List? photo;
+  bool _hasSession = false;
+  bool _simulatedDriverVerified = false;
+
+  // Mock sessions must never authorize routes in profile or release builds.
+  bool get hasSession => kDebugMode && _hasSession;
+  bool get canAccessDriver =>
+      hasSession && role == ProfileRole.driver && _simulatedDriverVerified;
+  String get landingRoute => !hasSession
+      ? AppRoutes.welcome
+      : role == ProfileRole.parent
+      ? AppRoutes.home
+      : canAccessDriver
+      ? AppRoutes.driverPayments
+      : AppRoutes.driverUnavailable;
+
+  void demoLogin(GoRouter router, ProfileRole selectedRole) {
+    if (!kDebugMode) return;
+    email = '${selectedRole.name}@example.test';
+    name = selectedRole == ProfileRole.parent ? 'Demo Parent' : 'Demo Driver';
+    mobile = '';
+    photo = null;
+    role = selectedRole;
+    _hasSession = true;
+    _simulatedDriverVerified = selectedRole == ProfileRole.driver;
+    notifyListeners();
+    router.go(landingRoute);
+  }
 
   void startRegistration(GoRouter router, String name, String email) {
     router.push<void>(
@@ -35,10 +62,13 @@ class DemoAuthController extends ChangeNotifier {
   }
 
   void signIn(GoRouter router, String address) {
+    if (!kDebugMode) return;
     email = address.trim();
     name = '';
     mobile = '';
-    role = null;
+    role = ProfileRole.parent;
+    _hasSession = true;
+    _simulatedDriverVerified = false;
     photo = null;
     notifyListeners();
     router.go(AppRoutes.home);
@@ -70,16 +100,21 @@ class DemoAuthController extends ChangeNotifier {
     required ProfileRole role,
     required Uint8List? photo,
   }) {
+    if (!kDebugMode) return;
     email = details.email;
     this.name = name.trim();
     this.mobile = mobile.trim();
     this.role = role;
     this.photo = photo;
+    _hasSession = true;
+    _simulatedDriverVerified = false;
     notifyListeners();
-    router.go(role == ProfileRole.parent ? AppRoutes.home : AppRoutes.welcome);
+    router.go(landingRoute);
   }
 
   void reset() {
+    _hasSession = false;
+    _simulatedDriverVerified = false;
     email = '';
     name = '';
     mobile = '';

@@ -1,3 +1,5 @@
+import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
+import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novasys_school_frontend/app/app.dart';
@@ -8,6 +10,12 @@ import 'package:novasys_school_frontend/features/parent/views/notifications_page
 import 'package:novasys_school_frontend/features/parent/widgets/payment_widgets.dart';
 
 void main() {
+  setUp(() {
+    demoAuth.reset();
+    demoAuth.demoLogin(appRouter, ProfileRole.parent);
+  });
+  tearDown(demoAuth.reset);
+
   testWidgets(
     'filters, seen state, all-read badge and payment links work on 320px',
     (tester) async {

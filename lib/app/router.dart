@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/controllers/demo_auth_controller.dart';
 import '../features/auth/models/email_verification.dart';
 import '../features/auth/views/auth_form_page.dart';
+import '../features/auth/views/driver_integration_unavailable_page.dart';
 import '../features/auth/views/complete_profile_page.dart';
 import '../features/auth/views/forgot_password_page.dart';
 import '../features/auth/views/reset_password_page.dart';
@@ -19,6 +21,7 @@ import '../features/parent/views/payment_receipt_page.dart';
 import '../features/parent/views/support_page.dart';
 import '../features/parent/views/support_ticket_page.dart';
 import '../features/parent/views/support_chat_page.dart';
+import '../features/driver/routes.dart';
 import 'routes.dart';
 import 'shell.dart';
 
@@ -26,7 +29,32 @@ export 'routes.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.root,
+  refreshListenable: demoAuth,
+  redirect: (context, state) {
+    final path = state.uri.path;
+    final driver = path == '/driver' || path.startsWith('/driver/');
+    final parent = [
+      AppRoutes.home,
+      AppRoutes.trips,
+      AppRoutes.notifications,
+      AppRoutes.more,
+      AppRoutes.payments,
+      AppRoutes.support,
+    ].any((root) => path == root || path.startsWith('$root/'));
+    if (!driver && !parent) return null;
+    if (!demoAuth.hasSession) return AppRoutes.welcome;
+    if (driver && !demoAuth.canAccessDriver) return demoAuth.landingRoute;
+    if (parent && demoAuth.role != ProfileRole.parent) {
+      return demoAuth.landingRoute;
+    }
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: AppRoutes.driverUnavailable,
+      builder: (context, state) => const DriverIntegrationUnavailablePage(),
+    ),
+    ...driverRoutes,
     GoRoute(
       path: AppRoutes.root,
       builder: (context, state) => const SplashPage(),

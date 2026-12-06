@@ -1,3 +1,5 @@
+import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
+import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novasys_school_frontend/app/app.dart';
@@ -7,6 +9,12 @@ import 'package:novasys_school_frontend/features/parent/views/support_chat_page.
 import 'package:novasys_school_frontend/features/parent/views/support_ticket_page.dart';
 
 void main() {
+  setUp(() {
+    demoAuth.reset();
+    demoAuth.demoLogin(appRouter, ProfileRole.parent);
+  });
+  tearDown(demoAuth.reset);
+
   testWidgets(
     'Account link, filters and chat navigation retain messages on narrow screens',
     (tester) async {
