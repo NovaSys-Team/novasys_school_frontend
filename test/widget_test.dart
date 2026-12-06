@@ -84,10 +84,10 @@ void main() {
     expect(find.text('parent@example.test'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).last, '+94 77 123 4567');
     await tapText(tester, 'Save profile');
-    expect(find.text('Hello, Demo Parent'), findsOneWidget);
+    expect(find.text('Hi Demo Parent'), findsOneWidget);
     expect(demoAuth.mobile, '+94 77 123 4567');
-    await tester.tap(find.byIcon(Icons.location_on_outlined).last);
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Find');
+    await tapText(tester, 'Track trips');
     expect(find.text('No demo trips yet'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_none).last);
     await tester.pumpAndSettle();
@@ -121,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    expect(find.text('Hello, parent'), findsOneWidget);
+    expect(find.text('Hi parent'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

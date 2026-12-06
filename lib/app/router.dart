@@ -12,6 +12,10 @@ import '../features/auth/views/verify_page.dart';
 import '../features/auth/views/welcome_page.dart';
 import '../features/more/views/more_page.dart';
 import '../features/parent/views/home_page.dart';
+import '../features/parent/views/find_driver_page.dart';
+import '../features/parent/views/driver_details_page.dart';
+import '../features/parent/views/seat_requests_page.dart';
+import '../features/parent/widgets/seat_request_form.dart';
 import '../features/parent/views/notifications_page.dart';
 import '../features/parent/views/trips_page.dart';
 import '../features/parent/models/payment.dart';
@@ -35,6 +39,7 @@ final GoRouter appRouter = GoRouter(
     final driver = path == '/driver' || path.startsWith('/driver/');
     final parent = [
       AppRoutes.home,
+      AppRoutes.findDriver,
       AppRoutes.trips,
       AppRoutes.notifications,
       AppRoutes.more,
@@ -102,6 +107,25 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const ResetPasswordPage(),
     ),
     GoRoute(
+      path: AppRoutes.seatRequests,
+      builder: (context, state) => const SeatRequestsPage(),
+    ),
+    GoRoute(
+      path: '${AppRoutes.seatRequests}/:id',
+      builder: (context, state) =>
+          SeatRequestsPage(driverId: state.pathParameters['id']),
+    ),
+    GoRoute(
+      path: '${AppRoutes.findDriver}/driver/:id/request',
+      builder: (context, state) =>
+          SeatRequestForm(driverId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '${AppRoutes.findDriver}/driver/:id',
+      builder: (context, state) =>
+          DriverDetailsPage(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
       path: AppRoutes.checkout,
       builder: (context, state) => const CheckoutPage(),
     ),
@@ -150,6 +174,10 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: AppRoutes.home,
           builder: (context, state) => const HomePage(),
+        ),
+        GoRoute(
+          path: AppRoutes.findDriver,
+          builder: (context, state) => const FindDriverPage(),
         ),
         GoRoute(
           path: AppRoutes.trips,

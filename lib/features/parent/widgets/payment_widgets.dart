@@ -334,9 +334,11 @@ class PaymentNavigationBar extends StatelessWidget {
     required this.onSelected,
     this.selectedIndex = 2,
     this.unreadCount = 0,
+    this.showFind = false,
   });
   final int selectedIndex;
   final int unreadCount;
+  final bool showFind;
   final ValueChanged<int> onSelected;
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -389,7 +391,9 @@ class PaymentNavigationBar extends StatelessWidget {
                               child: Icon(
                                 [
                                   Icons.home_outlined,
-                                  Icons.location_on_outlined,
+                                  showFind
+                                      ? Icons.search
+                                      : Icons.location_on_outlined,
                                   Icons.payments_outlined,
                                   Icons.notifications_none,
                                   Icons.person_outline,
@@ -397,6 +401,11 @@ class PaymentNavigationBar extends StatelessWidget {
                                 size: 22,
                                 color: i == selectedIndex
                                     ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).brightness ==
+                                          Brightness.dark
+                                    ? Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
                                     : authMuted,
                               ),
                             ),
@@ -410,7 +419,7 @@ class PaymentNavigationBar extends StatelessWidget {
                             child: Text(
                               [
                                 'Home',
-                                'Track',
+                                showFind ? 'Find' : 'Track',
                                 'Payments',
                                 'Alerts',
                                 'Account',
@@ -422,6 +431,11 @@ class PaymentNavigationBar extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: i == selectedIndex
                                     ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).brightness ==
+                                          Brightness.dark
+                                    ? Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
                                     : authMuted,
                               ),
                             ),

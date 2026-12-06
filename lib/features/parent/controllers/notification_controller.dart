@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
+import '../../auth/controllers/demo_auth_controller.dart';
+import '../models/driver_search.dart';
 import '../models/parent_notification.dart';
 import '../models/payment.dart';
 import 'payment_controller.dart';
@@ -12,6 +14,7 @@ class NotificationController extends ChangeNotifier {
     required this.payments,
     DateTime Function()? clock,
     bool seedDemo = true,
+    this.activeParent,
     this.refreshDelay = const Duration(milliseconds: 600),
   }) : _clock = clock ?? DateTime.now {
     if (seedDemo) _seed();
@@ -22,6 +25,7 @@ class NotificationController extends ChangeNotifier {
   final PaymentController payments;
   final DateTime Function() _clock;
   final Duration refreshDelay;
+  final String Function()? activeParent;
   final List<ParentNotification> _items = [];
   NotificationCategory? filter;
   bool refreshing = false;
@@ -30,11 +34,35 @@ class NotificationController extends ChangeNotifier {
   late PaymentStage _previousStage;
   DateTime get now => _clock();
   List<ParentNotification> get items => List.unmodifiable(
-    _items.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+    _items.where(_belongsToParent).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
   );
   List<ParentNotification> get visibleItems =>
       items.where((n) => filter == null || n.category == filter).toList();
-  int get unreadCount => _items.where((n) => !n.read).length;
+  int get unreadCount =>
+      _items.where((n) => _belongsToParent(n) && !n.read).length;
+
+  bool _belongsToParent(ParentNotification item) =>
+      item.parent == null ||
+      item.parent == activeParent?.call().trim().toLowerCase();
+
+  void recordSeatAcceptance(SeatRequest request) {
+    _add(
+      ParentNotification(
+        id: 'seat-${request.parent}-${request.driver.id}',
+        title: 'Request accepted',
+        message:
+            '${request.driver.name} reserved a seat for ${request.details.childName}.',
+        createdAt: now,
+        category: NotificationCategory.support,
+        kind: NotificationKind.accepted,
+        parent: request.parent,
+        requestDriverId: request.driver.id,
+      ),
+    );
+    notifyListeners();
+  }
+
   NotificationPeriod periodOf(ParentNotification item) {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(
@@ -55,7 +83,7 @@ class NotificationController extends ChangeNotifier {
   }
 
   void markSeen(String id) {
-    final index = _items.indexWhere((n) => n.id == id);
+    final index = _items.indexWhere((n) => n.id == id && _belongsToParent(n));
     if (index < 0 || _items[index].seen) return;
     _items[index] = _items[index].markRead(seen: true);
     notifyListeners();
@@ -64,7 +92,7 @@ class NotificationController extends ChangeNotifier {
   void markAllRead() {
     if (unreadCount == 0) return;
     for (var i = 0; i < _items.length; i++) {
-      _items[i] = _items[i].markRead();
+      if (_belongsToParent(_items[i])) _items[i] = _items[i].markRead();
     }
     notifyListeners();
   }
@@ -81,7 +109,12 @@ class NotificationController extends ChangeNotifier {
   }
 
   void open(GoRouter router, ParentNotification item) {
+    if (!_belongsToParent(item)) return;
     markSeen(item.id);
+    if (item.requestDriverId case final driverId?) {
+      router.push<void>('${AppRoutes.seatRequests}/$driverId');
+      return;
+    }
     if (item.receipt case final receipt?) {
       payments.openReceipt(router, receipt);
       return;
@@ -252,4 +285,7 @@ class NotificationController extends ChangeNotifier {
   }
 }
 
-final parentNotifications = NotificationController(payments: parentPayments);
+final parentNotifications = NotificationController(
+  payments: parentPayments,
+  activeParent: () => demoAuth.email,
+);

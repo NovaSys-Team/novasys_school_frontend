@@ -30,6 +30,8 @@ class ParentNotification {
     this.requiresAcknowledgement = false,
     this.receipt,
     this.invoiceId,
+    this.parent,
+    this.requestDriverId,
   });
   final String id;
   final String title;
@@ -42,6 +44,8 @@ class ParentNotification {
   final bool requiresAcknowledgement;
   final PaymentTransaction? receipt;
   final String? invoiceId;
+  final String? parent;
+  final String? requestDriverId;
   ParentNotification markRead({bool? seen}) => ParentNotification(
     id: id,
     title: title,
@@ -54,5 +58,7 @@ class ParentNotification {
     requiresAcknowledgement: requiresAcknowledgement,
     receipt: receipt,
     invoiceId: invoiceId,
+    parent: parent,
+    requestDriverId: requestDriverId,
   );
 }

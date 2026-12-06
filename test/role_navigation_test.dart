@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.text('Demo Parent Login'));
     await tester.pumpAndSettle();
     expect(location(), AppRoutes.home);
-    expect(find.text('Hello, Demo Parent'), findsOneWidget);
+    expect(find.text('Hi Demo Parent'), findsOneWidget);
   });
 
   testWidgets('anonymous and Parent cannot open any Driver deep link', (
