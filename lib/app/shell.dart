@@ -13,34 +13,31 @@ class AppShell extends StatelessWidget {
 
   static const _paths = [
     AppRoutes.home,
-    AppRoutes.trips,
+    AppRoutes.findDriver,
     AppRoutes.payments,
     AppRoutes.notifications,
     AppRoutes.more,
   ];
-  static const _titles = ['Home', 'Trips', 'Payments', 'Notifications', 'More'];
+  static const _titles = ['Home', 'Find', 'Payments', 'Notifications', 'More'];
 
   @override
   Widget build(BuildContext context) {
-    if (location == AppRoutes.payments || location == AppRoutes.notifications) {
-      return PaymentTheme(
-        child: Builder(
-          builder: (context) => ListenableBuilder(
-            listenable: parentNotifications,
-            builder: (context, _) => _buildShell(context),
-          ),
-        ),
-      );
-    }
-    return ListenableBuilder(
+    final shell = ListenableBuilder(
       listenable: parentNotifications,
       builder: (context, _) => _buildShell(context),
     );
+    return switch (location) {
+      AppRoutes.home ||
+      AppRoutes.findDriver ||
+      AppRoutes.payments ||
+      AppRoutes.notifications => PaymentTheme(child: shell),
+      _ => shell,
+    };
   }
 
   Widget _buildShell(BuildContext context) {
     final index = _paths.indexOf(location);
-    final selected = index < 0 ? 0 : index;
+    final selected = location == AppRoutes.trips ? 1 : (index < 0 ? 0 : index);
     return Scaffold(
       appBar: location == AppRoutes.payments
           ? paymentAppBar(context, 'Payments', () => context.go(AppRoutes.home))
@@ -85,16 +82,18 @@ class AppShell extends StatelessWidget {
                 ),
               ],
             )
+          : location == AppRoutes.home || location == AppRoutes.findDriver
+          ? null
           : AppBar(
-              title: Text(_titles[selected]),
-              actions: location == AppRoutes.payments
-                  ? const [DemoBadge()]
-                  : null,
+              title: Text(
+                location == AppRoutes.trips ? 'Trips' : _titles[selected],
+              ),
             ),
       body: SafeArea(child: child),
       bottomNavigationBar: PaymentTheme(
         child: PaymentNavigationBar(
           selectedIndex: selected,
+          showFind: true,
           unreadCount: parentNotifications.unreadCount,
           onSelected: (value) => context.go(_paths[value]),
         ),

@@ -15,6 +15,8 @@ abstract final class AppRoutes {
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';
   static const home = '/home';
+  static const findDriver = '/find-driver';
+  static const seatRequests = '/find-driver/requests';
   static const trips = '/trips';
   static const notifications = '/notifications';
   static const more = '/more';
