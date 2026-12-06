@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../controllers/welcome_controller.dart';
+import '../controllers/demo_auth_controller.dart';
+import '../models/email_verification.dart';
 import '../widgets/novasys_brand.dart';
 import '../widgets/welcome_illustration.dart';
 
@@ -82,6 +85,30 @@ class WelcomePage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 18),
+                        if (kDebugMode) ...[
+                          const Text(
+                            'Development only • Mock profiles. Driver '
+                            'verification is simulated for UI testing.',
+                          ),
+                          TextButton(
+                            onPressed: () => demoAuth.demoLogin(
+                              GoRouter.of(context),
+                              ProfileRole.parent,
+                            ),
+                            child: const Text('Demo Parent Login'),
+                          ),
+                          TextButton(
+                            onPressed: () => demoAuth.demoLogin(
+                              GoRouter.of(context),
+                              ProfileRole.driver,
+                            ),
+                            child: const Text('Demo Driver Login'),
+                          ),
+                        ] else
+                          const Text(
+                            'Authentication integration is not available '
+                            'in this prototype.',
+                          ),
                         FilledButton(
                           onPressed: controller.startRegistration,
                           style: FilledButton.styleFrom(

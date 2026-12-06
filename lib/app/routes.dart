@@ -1,4 +1,11 @@
 abstract final class AppRoutes {
+  static const driverUnavailable = '/driver-integration-unavailable';
+  static const driverPayments = '/driver/payments';
+  static const driverAccount = '/driver/account';
+  static const driverBank = '/driver/payments/bank';
+  static const driverSupport = '/driver/support';
+  static const driverSupportNew = '/driver/support/new';
+  static const driverTickets = '/driver/support/tickets';
   static const root = '/';
   static const welcome = '/welcome';
   static const signup = '/signup';
