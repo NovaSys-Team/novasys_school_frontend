@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
 import '../../auth/controllers/demo_auth_controller.dart';
+import '../controllers/attendance_controller.dart';
 import '../controllers/driver_search_controller.dart';
 import '../models/driver_search.dart';
 import '../widgets/driver_search_widgets.dart';
@@ -16,7 +17,7 @@ class DriverDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaymentTheme(
     child: ListenableBuilder(
-      listenable: parentDriverSearch,
+      listenable: Listenable.merge([parentDriverSearch, parentAttendance]),
       builder: (context, _) {
         final driver = parentDriverSearch.driverById(id);
         if (driver == null) {
@@ -45,6 +46,17 @@ class _DriverProfile extends StatelessWidget {
     final parent = demoAuth.email;
     final existing = controller.requestFor(driver, parent);
     final error = controller.requestError(driver, parent);
+    final newReviews = parentAttendance.publishedReviews(driver.id).toList();
+    final reviews = [...newReviews, ...driver.reviews];
+    final ratingCount = driver.ratingCount + newReviews.length;
+    final rating = newReviews.isEmpty
+        ? driver.rating
+        : (driver.rating * driver.ratingCount +
+                  newReviews.fold<int>(
+                    0,
+                    (sum, review) => sum + review.rating,
+                  )) /
+              ratingCount;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -77,9 +89,9 @@ class _DriverProfile extends StatelessWidget {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    driver.ratingCount == 0
+                                    ratingCount == 0
                                         ? 'New · no reviews'
-                                        : '★ ${driver.rating} · ${driver.ratingCount} reviews',
+                                        : '★ ${rating.toStringAsFixed(1)} · $ratingCount reviews',
                                   ),
                                   if (driver.verified)
                                     const VerifiedDriverBadge(),
@@ -135,16 +147,17 @@ class _DriverProfile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    if (driver.reviews.isEmpty)
+                    if (reviews.isEmpty)
                       const PaymentCard(child: Text('No reviews yet'))
                     else
-                      for (final review in driver.reviews)
+                      for (final review in reviews)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: PaymentCard(
                             padding: const EdgeInsets.all(14),
                             child: Text(
-                              '“${review.comment}”\n${'★' * review.rating} · ${review.author}',
+                              '${review.comment.isEmpty ? '' : '“${review.comment}”\n'}'
+                              '${'★' * review.rating} · ${review.author}',
                             ),
                           ),
                         ),

@@ -28,6 +28,8 @@
 	<string>Take an optional NovaSys profile photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose an optional NovaSys profile photo.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Use your current location to place a school transport pin when you request it.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -11,6 +11,10 @@ import '../features/auth/views/splash_page.dart';
 import '../features/auth/views/verify_page.dart';
 import '../features/auth/views/welcome_page.dart';
 import '../features/more/views/more_page.dart';
+import '../features/parent/controllers/attendance_controller.dart';
+import '../features/parent/views/absence_recorded_page.dart';
+import '../features/parent/views/attendance_page.dart';
+import '../features/parent/views/mark_absent_page.dart';
 import '../features/parent/views/home_page.dart';
 import '../features/parent/views/find_driver_page.dart';
 import '../features/parent/views/driver_details_page.dart';
@@ -162,6 +166,29 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
       ],
+    ),
+    GoRoute(
+      path: AppRoutes.markAbsent,
+      builder: (context, state) => const MarkAbsentPage(),
+    ),
+    GoRoute(
+      path: '${AppRoutes.absenceRecorded}/:id',
+      builder: (context, state) {
+        final record = parentAttendance.receiptFor(
+          int.tryParse(state.pathParameters['id'] ?? ''),
+          demoAuth.email,
+        );
+        return record == null
+            ? AbsenceFailedPage(
+                reason: 'This confirmation is unavailable in the current demo session.',
+                onRetry: () => context.go(AppRoutes.markAbsent),
+              )
+            : AbsenceRecordedPage(record: record);
+      },
+    ),
+    GoRoute(
+      path: AppRoutes.attendance,
+      builder: (context, state) => const AttendancePage(),
     ),
     ShellRoute(
       builder: (context, state, child) =>

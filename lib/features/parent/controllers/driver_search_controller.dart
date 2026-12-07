@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/driver_search.dart';
 import 'notification_controller.dart';
@@ -29,12 +33,102 @@ class DriverSearchController extends ChangeNotifier {
 
   String get suggestedPickup => pickupPins[locations.indexOf(location)];
 
+  static const _pickupPoints = [
+    LatLng(6.90616, 79.90425),
+    LatLng(6.91486, 79.87791),
+    LatLng(6.89542, 79.88764),
+  ];
+  static const _schoolPoints = {
+    'Visakha': LatLng(6.89535, 79.85631),
+    'Royal': LatLng(6.90573, 79.86198),
+    'St. Bridget’s': LatLng(6.91510, 79.86457),
+    'Ananda': LatLng(6.92366, 79.87219),
+    'Devi Balika': LatLng(6.91081, 79.88360),
+  };
+  static const _distance = Distance();
+
+  SeatLocation get suggestedPickupLocation {
+    final index = locations.indexOf(location);
+    return SeatLocation(pickupPins[index], _pickupPoints[index]);
+  }
+
+  List<SeatLocation> _schoolGates(String school) {
+    final main = _schoolPoints[school] ?? const LatLng(6.907, 79.865);
+    final gates = dropOffPins(school);
+    return [
+      SeatLocation(gates.first, main),
+      SeatLocation(
+        gates.last,
+        LatLng(main.latitude + .001, main.longitude + .001),
+      ),
+    ];
+  }
+
+  SeatLocation defaultDropOff(String school) => _schoolGates(school).first;
+
+  Iterable<SeatLocation> _places(String school) sync* {
+    for (var i = 0; i < pickupPins.length; i++) {
+      yield SeatLocation(pickupPins[i], _pickupPoints[i]);
+    }
+    yield* _schoolGates(school);
+  }
+
+  List<SeatLocation> searchSeatLocations(String query, String school) {
+    final words = query.toLowerCase().trim().split(RegExp(r'\s+'));
+    if (query.trim().isEmpty) return [];
+    return _places(school)
+        .where((place) => words.every(place.address.toLowerCase().contains))
+        .toList();
+  }
+
+  SeatLocation locationAt(LatLng point, String school) {
+    for (final place in _places(school)) {
+      if (_distance(point, place.point) <= 40) {
+        return SeatLocation(place.address, point);
+      }
+    }
+    return SeatLocation(
+      '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+      point,
+    );
+  }
+
+  Future<SeatLocation?> currentSeatLocation(String school) async {
+    if (!kIsWeb) {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return null;
+      }
+    }
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        timeLimit: Duration(seconds: 12),
+      ),
+    );
+    return locationAt(LatLng(position.latitude, position.longitude), school);
+  }
+
+  bool _validLocation(
+    SeatLocation? point,
+    String address,
+    List<String> demoPins,
+  ) => point == null
+      ? demoPins.contains(address)
+      : point.isValid && point.address == address;
+
   SeatQuote quoteFor(
     SchoolDriver driver, {
     required String school,
     required String pickup,
     required String dropOff,
     required SeatTrip trip,
+    SeatLocation? pickupLocation,
+    SeatLocation? dropOffLocation,
   }) {
     final schoolDistance = switch (school) {
       'Visakha' => 3.2,
@@ -43,11 +137,32 @@ class DriverSearchController extends ChangeNotifier {
       'Ananda' => 4.5,
       _ => 5.0,
     };
-    final pickupIndex = pickupPins.indexOf(pickup);
-    final gateIndex = dropOffPins(school).indexOf(dropOff);
+    final gates = _schoolGates(school);
+    final pickupIndex = pickupLocation == null
+        ? pickupPins.indexOf(pickup)
+        : _pickupPoints.indexOf(pickupLocation.point);
+    final gateIndex = gates.indexWhere(
+      (gate) => dropOffLocation == null
+          ? gate.address == dropOff
+          : gate.point == dropOffLocation.point,
+    );
+    final pickupPoint =
+        pickupLocation?.point ??
+        (pickupIndex < 0 ? null : _pickupPoints[pickupIndex]);
+    final dropOffPoint =
+        dropOffLocation?.point ??
+        (gateIndex < 0 ? null : gates[gateIndex].point);
+    final manualLocation = pickupIndex < 0 || gateIndex < 0;
+    // The demo fare estimates road distance from straight-line distance.
+    final kilometres =
+        manualLocation && pickupPoint != null && dropOffPoint != null
+        ? math.max(1, (_distance(pickupPoint, dropOffPoint) * .0125).round()) /
+              10
+        : schoolDistance +
+              math.max(0, pickupIndex) * .6 +
+              math.max(0, gateIndex) * .4;
     return SeatQuote(
-      kilometres:
-          (schoolDistance + pickupIndex * .6 + gateIndex * .4) * trip.legs,
+      kilometres: kilometres * trip.legs,
       rate: driver.pricePerKm,
     );
   }
@@ -250,8 +365,12 @@ class DriverSearchController extends ChangeNotifier {
         details.grade < 1 ||
         details.grade > 13 ||
         !driver.schools.contains(details.school) ||
-        !pickupPins.contains(details.pickup) ||
-        !dropOffPins(details.school).contains(details.dropOff)) {
+        !_validLocation(details.pickupLocation, details.pickup, pickupPins) ||
+        !_validLocation(
+          details.dropOffLocation,
+          details.dropOff,
+          dropOffPins(details.school),
+        )) {
       return 'Complete the child and trip details.';
     }
     final error = requestError(driver, parent);
@@ -274,6 +393,8 @@ class DriverSearchController extends ChangeNotifier {
             pickup: details.pickup,
             dropOff: details.dropOff,
             trip: details.trip,
+            pickupLocation: details.pickupLocation,
+            dropOffLocation: details.dropOffLocation,
           ),
         ),
       );
