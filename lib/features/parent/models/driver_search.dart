@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:latlong2/latlong.dart';
+
 enum DriverSort {
   nearest('Nearest'),
   topRated('Top rated'),
@@ -71,6 +73,22 @@ class SchoolDriver {
   final bool verified;
 }
 
+class SeatLocation {
+  const SeatLocation(this.address, this.point);
+
+  final String address;
+  final LatLng point;
+
+  bool get isValid =>
+      address.trim().isNotEmpty &&
+      point.latitude.isFinite &&
+      point.latitude.abs() <= 85.05112878 &&
+      point.longitude.isFinite &&
+      point.longitude.abs() <= 180;
+}
+
+typedef SeatLocations = ({SeatLocation pickup, SeatLocation dropOff});
+
 class SeatRequestDetails {
   const SeatRequestDetails({
     required this.childName,
@@ -79,6 +97,8 @@ class SeatRequestDetails {
     required this.pickup,
     required this.dropOff,
     required this.trip,
+    this.pickupLocation,
+    this.dropOffLocation,
     this.photo,
   });
 
@@ -88,6 +108,8 @@ class SeatRequestDetails {
   final String pickup;
   final String dropOff;
   final SeatTrip trip;
+  final SeatLocation? pickupLocation;
+  final SeatLocation? dropOffLocation;
   final Uint8List? photo;
 
   static String? requiredField(String? value) =>

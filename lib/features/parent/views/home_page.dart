@@ -49,19 +49,35 @@ class HomePage extends StatelessWidget {
             final assignment = assignments.first;
             return Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Material(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: const Icon(Icons.directions_bus_outlined),
-                  title: const Text('Track trips'),
-                  subtitle: Text(
-                    '${assignment.details.childName} · ${assignment.driver.name}',
+              child: Column(
+                children: [
+                  Material(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: const Icon(Icons.directions_bus_outlined),
+                      title: const Text('Track trips'),
+                      subtitle: Text(
+                        '${assignment.details.childName} · ${assignment.driver.name}',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(AppRoutes.trips),
+                    ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(AppRoutes.trips),
-                ),
+                  ListTile(
+                    leading: const Icon(Icons.event_busy_outlined),
+                    title: const Text('Mark absent'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push(AppRoutes.markAbsent),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.calendar_month_outlined),
+                    title: const Text('Trip & attendance'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push(AppRoutes.attendance),
+                  ),
+                ],
               ),
             );
           },

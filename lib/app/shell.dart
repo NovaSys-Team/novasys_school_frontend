@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'routes.dart';
+import '../features/auth/controllers/demo_auth_controller.dart';
+import '../features/parent/controllers/driver_search_controller.dart';
 import '../features/parent/controllers/notification_controller.dart';
 import '../features/parent/widgets/payment_widgets.dart';
 
@@ -23,7 +25,11 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shell = ListenableBuilder(
-      listenable: parentNotifications,
+      listenable: Listenable.merge([
+        parentNotifications,
+        parentDriverSearch,
+        demoAuth,
+      ]),
       builder: (context, _) => _buildShell(context),
     );
     return switch (location) {
@@ -36,6 +42,9 @@ class AppShell extends StatelessWidget {
   }
 
   Widget _buildShell(BuildContext context) {
+    final hasAssignment = parentDriverSearch
+        .assignmentsFor(demoAuth.email)
+        .isNotEmpty;
     final index = _paths.indexOf(location);
     final selected = location == AppRoutes.trips ? 1 : (index < 0 ? 0 : index);
     return Scaffold(
@@ -93,9 +102,11 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: PaymentTheme(
         child: PaymentNavigationBar(
           selectedIndex: selected,
-          showFind: true,
+          showFind: !hasAssignment,
           unreadCount: parentNotifications.unreadCount,
-          onSelected: (value) => context.go(_paths[value]),
+          onSelected: (value) => context.go(
+            value == 1 && hasAssignment ? AppRoutes.trips : _paths[value],
+          ),
         ),
       ),
     );

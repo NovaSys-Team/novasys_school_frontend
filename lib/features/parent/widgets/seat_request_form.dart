@@ -6,6 +6,7 @@ import '../../../app/routes.dart';
 import '../../auth/controllers/demo_auth_controller.dart';
 import '../controllers/driver_search_controller.dart';
 import '../models/driver_search.dart';
+import '../views/seat_location_page.dart';
 import 'driver_search_widgets.dart';
 import 'payment_widgets.dart';
 
@@ -46,8 +47,8 @@ class _RequestFieldsState extends State<_RequestFields> {
   String _child = '';
   int? _grade;
   late String _school = widget.driver.schools.first;
-  late String _pickup = parentDriverSearch.suggestedPickup;
-  late String _dropOff = DriverSearchController.dropOffPins(_school).first;
+  late SeatLocation _pickup = parentDriverSearch.suggestedPickupLocation;
+  late SeatLocation _dropOff = parentDriverSearch.defaultDropOff(_school);
   SeatTrip _trip = SeatTrip.bothWays;
   MemoryImage? _photoPreview;
   bool _sending = false;
@@ -59,8 +60,10 @@ class _RequestFieldsState extends State<_RequestFields> {
     final quote = parentDriverSearch.quoteFor(
       widget.driver,
       school: _school,
-      pickup: _pickup,
-      dropOff: _dropOff,
+      pickup: _pickup.address,
+      dropOff: _dropOff.address,
+      pickupLocation: _pickup,
+      dropOffLocation: _dropOff,
       trip: _trip,
     );
     final blocked = parentDriverSearch.requestError(
@@ -170,9 +173,9 @@ class _RequestFieldsState extends State<_RequestFields> {
                               if (value == null) return;
                               setState(() {
                                 _school = value;
-                                _dropOff = DriverSearchController.dropOffPins(
+                                _dropOff = parentDriverSearch.defaultDropOff(
                                   value,
-                                ).first;
+                                );
                               });
                             },
                     ),
@@ -198,8 +201,14 @@ class _RequestFieldsState extends State<_RequestFields> {
                             'Pickup & drop-off points',
                             style: theme.textTheme.bodySmall,
                           ),
-                          Text(_pickup, style: theme.textTheme.titleMedium),
-                          Text(_dropOff, style: theme.textTheme.bodySmall),
+                          Text(
+                            _pickup.address,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Text(
+                            _dropOff.address,
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ],
                       ),
                     ),
@@ -327,69 +336,19 @@ class _RequestFieldsState extends State<_RequestFields> {
   }
 
   Future<void> _editPins() async {
-    var pickup = _pickup;
-    var dropOff = _dropOff;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Edit pins'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(labelText: 'Pickup point'),
-                  initialValue: pickup,
-                  isExpanded: true,
-                  items: [
-                    for (final pin in DriverSearchController.pickupPins)
-                      DropdownMenuItem(
-                        value: pin,
-                        child: Text(pin, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (value) => update(() => pickup = value ?? pickup),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Drop-off point',
-                  ),
-                  initialValue: dropOff,
-                  isExpanded: true,
-                  items: [
-                    for (final pin in DriverSearchController.dropOffPins(
-                      _school,
-                    ))
-                      DropdownMenuItem(
-                        value: pin,
-                        child: Text(pin, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (value) =>
-                      update(() => dropOff = value ?? dropOff),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save pins'),
-            ),
-          ],
+    FocusScope.of(context).unfocus();
+    final result = await Navigator.of(context).push<SeatLocations>(
+      MaterialPageRoute<SeatLocations>(
+        builder: (_) => SeatLocationPage(
+          school: _school,
+          initial: (pickup: _pickup, dropOff: _dropOff),
         ),
       ),
     );
-    if (saved != true || !mounted) return;
+    if (!mounted || result == null) return;
     setState(() {
-      _pickup = pickup;
-      _dropOff = dropOff;
+      _pickup = result.pickup;
+      _dropOff = result.dropOff;
     });
   }
 
@@ -408,8 +367,10 @@ class _RequestFieldsState extends State<_RequestFields> {
         childName: _child,
         grade: _grade!,
         school: _school,
-        pickup: _pickup,
-        dropOff: _dropOff,
+        pickup: _pickup.address,
+        dropOff: _dropOff.address,
+        pickupLocation: _pickup,
+        dropOffLocation: _dropOff,
         trip: _trip,
         photo: _photoPreview?.bytes,
       ),
