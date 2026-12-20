@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../app/routes.dart';
 import 'models/driver_support.dart';
+import 'views/verify_documents_screen.dart';
+import 'views/verify_documents_review_stub.dart';
 import 'views/driver_payments_page.dart';
 import 'views/driver_payout_page.dart';
 import 'views/driver_support_page.dart';
@@ -17,6 +19,16 @@ final driverRoutes = <RouteBase>[
       path: AppRoutes.driverAccount,
       builder: (context, state) => const DebugDriverAccountPage(),
     ),
+  GoRoute(
+    path: AppRoutes.driverVerifyDocuments,
+    builder: (context, state) => const VerifyDocumentsScreen(),
+    routes: [
+      GoRoute(
+        path: 'review',
+        builder: (context, state) => const VerifyDocumentsReviewStub(),
+      ),
+    ],
+  ),
   GoRoute(
     path: AppRoutes.driverPayments,
     builder: (context, state) => const DriverPaymentsPage(),
