@@ -39,11 +39,12 @@ class SeatCapacityRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Text(
-            'Seat capacity',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _muted),
+          const Expanded(
+            child: Text(
+              'Seat capacity',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _muted),
+            ),
           ),
-          const Spacer(),
           Text(
             '$capacity',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink),

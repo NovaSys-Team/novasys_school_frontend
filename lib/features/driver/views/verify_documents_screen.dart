@@ -85,7 +85,35 @@ class VerifyDocumentsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 2),
+          if (!ctrl.allDone) ...[
+            const SizedBox(height: 2),
+            GestureDetector(
+              onTap: () {
+                for (final doc in ctrl.docs) {
+                  ctrl.markDone(doc.id);
+                }
+              },
+              child: Container(
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _teal),
+                ),
+                child: const Center(
+                  child: Text(
+                    'Demo: Upload all documents',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _teal,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
           const Center(
             child: Text(
               'Trips, requests and earnings unlock after admin approval.',
@@ -96,7 +124,10 @@ class VerifyDocumentsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           GestureDetector(
             onTap: ctrl.allDone
-                ? () => context.push(AppRoutes.driverVerifyReview)
+                ? () {
+                    ctrl.submit();
+                    context.go(AppRoutes.driverVerifyReview);
+                  }
                 : null,
             child: Container(
               height: 54,

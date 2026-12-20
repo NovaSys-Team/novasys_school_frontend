@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import '../../app/routes.dart';
 import 'models/driver_support.dart';
 import 'views/verify_documents_screen.dart';
-import 'views/verify_documents_review_stub.dart';
+import 'views/verify_under_review_screen.dart';
+import 'views/verify_approved_screen.dart';
+import 'views/verify_rejected_screen.dart';
 import 'views/driver_payments_page.dart';
 import 'views/driver_payout_page.dart';
 import 'views/driver_support_page.dart';
@@ -25,7 +27,15 @@ final driverRoutes = <RouteBase>[
     routes: [
       GoRoute(
         path: 'review',
-        builder: (context, state) => const VerifyDocumentsReviewStub(),
+        builder: (context, state) => const VerifyUnderReviewScreen(),
+      ),
+      GoRoute(
+        path: 'approved',
+        builder: (context, state) => const VerifyApprovedScreen(),
+      ),
+      GoRoute(
+        path: 'rejected',
+        builder: (context, state) => const VerifyRejectedScreen(),
       ),
     ],
   ),

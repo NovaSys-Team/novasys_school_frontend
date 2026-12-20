@@ -50,6 +50,7 @@ void main() {
       addTearDown(tester.view.reset);
       demoAuth.demoLogin(appRouter, ProfileRole.driver);
       addTearDown(demoAuth.reset);
+      appRouter.go(AppRoutes.driverPayments);
       final boundaryKey = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(key: boundaryKey, child: const StarterApp()),

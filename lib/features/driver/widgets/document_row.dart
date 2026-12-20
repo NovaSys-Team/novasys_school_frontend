@@ -20,6 +20,7 @@ class DocumentRow extends StatelessWidget {
   static const _soft = Color(0xFFEEF2F1);
   static const _border = Color(0xFFDCE5E3);
   static const _coral = Color(0xFFFF7A59);
+  static const _rejectedColor = Color(0xFFC94A28);
 
   @override
   Widget build(BuildContext context) => Container(
@@ -83,11 +84,13 @@ class DocumentRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                doc.meta,
-                style: const TextStyle(
+                doc.rejected && !doc.done
+                    ? 'Rejected · please re-upload'
+                    : doc.meta,
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  color: _muted,
+                  color: doc.rejected && !doc.done ? _rejectedColor : _muted,
                 ),
               ),
             ],
