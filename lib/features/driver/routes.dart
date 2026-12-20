@@ -1,0 +1,96 @@
+import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../app/routes.dart';
+import 'models/driver_support.dart';
+import 'views/verify_documents_screen.dart';
+import 'views/verify_under_review_screen.dart';
+import 'views/verify_approved_screen.dart';
+import 'views/verify_rejected_screen.dart';
+import 'views/driver_payments_page.dart';
+import 'views/driver_payout_page.dart';
+import 'views/driver_support_page.dart';
+import 'views/driver_ticket_page.dart';
+import 'views/debug_driver_account_page.dart';
+
+final driverRoutes = <RouteBase>[
+  // Replace this debug-only builder with the owning team's Account view when
+  // available. The shared /driver/* authentication guard still applies.
+  if (kDebugMode)
+    GoRoute(
+      path: AppRoutes.driverAccount,
+      builder: (context, state) => const DebugDriverAccountPage(),
+    ),
+  GoRoute(
+    path: AppRoutes.driverVerifyDocuments,
+    builder: (context, state) => const VerifyDocumentsScreen(),
+    routes: [
+      GoRoute(
+        path: 'review',
+        builder: (context, state) => const VerifyUnderReviewScreen(),
+      ),
+      GoRoute(
+        path: 'approved',
+        builder: (context, state) => const VerifyApprovedScreen(),
+      ),
+      GoRoute(
+        path: 'rejected',
+        builder: (context, state) => const VerifyRejectedScreen(),
+      ),
+    ],
+  ),
+  GoRoute(
+    path: AppRoutes.driverPayments,
+    builder: (context, state) => const DriverPaymentsPage(),
+    routes: [
+      GoRoute(
+        path: 'bank',
+        builder: (context, state) => const DriverBankPage(),
+      ),
+      GoRoute(
+        path: 'payouts/:id',
+        builder: (context, state) =>
+            DriverPayoutPage(id: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'statement',
+            builder: (context, state) => DriverPayoutPage(
+              id: state.pathParameters['id']!,
+              statement: true,
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+  GoRoute(
+    path: AppRoutes.driverSupport,
+    builder: (context, state) => const DriverSupportPage(),
+    routes: [
+      GoRoute(
+        path: 'new',
+        builder: (context, state) => DriverTicketFormPage(
+          kind: DriverTicketKind.values.firstWhere(
+            (k) => k.name == state.uri.queryParameters['kind'],
+            orElse: () => DriverTicketKind.complaint,
+          ),
+          reference: state.uri.queryParameters['reference'],
+          fromChat: state.uri.queryParameters['chat'] == 'true',
+        ),
+      ),
+      GoRoute(
+        path: 'tickets',
+        builder: (context, state) => const DriverTicketsPage(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (context, state) => DriverTicketPage(
+              id: state.pathParameters['id']!,
+              submitted: state.uri.queryParameters['submitted'] == 'true',
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+];

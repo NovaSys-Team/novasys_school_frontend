@@ -2,93 +2,171 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/routes.dart';
-import '../controllers/demo_auth_controller.dart';
+import '../controllers/verification_controller.dart';
+import '../models/email_verification.dart';
+import '../widgets/auth_scaffold.dart';
 
 class VerifyPage extends StatefulWidget {
-  const VerifyPage({super.key});
+  const VerifyPage({super.key, required this.details});
+
+  final EmailVerification details;
 
   @override
   State<VerifyPage> createState() => _VerifyPageState();
 }
 
 class _VerifyPageState extends State<VerifyPage> {
-  final _code = TextEditingController();
-  String? _error;
+  final _input = TextEditingController();
+  final _focus = FocusNode();
+  late final VerificationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VerificationController(GoRouter.of(context), widget.details);
+  }
 
   @override
   void dispose() {
-    _code.dispose();
+    _controller.dispose();
+    _focus.dispose();
+    _input.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Verify')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  demoAuth.email.isEmpty
-                      ? 'Start with sign up or login to try verification.'
-                      : 'Demo verification for ${demoAuth.email}',
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'No email was sent. Enter demo code ${DemoAuthController.demoCode}.',
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _code,
-                  decoration: InputDecoration(
-                    labelText: 'Verification code',
-                    errorText: _error,
-                  ),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  maxLength: 6,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: demoAuth.email.isEmpty
-                      ? null
-                      : () {
-                          if (demoAuth.verify(_code.text)) {
-                            context.go(AppRoutes.home);
-                          } else {
-                            setState(
-                              () => _error =
-                                  'Use the demo code ${DemoAuthController.demoCode}',
-                            );
-                          }
-                        },
-                  child: const Text('Verify and continue'),
-                ),
-                TextButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Demo only: no message sent. Code: ${DemoAuthController.demoCode}',
+  Widget build(BuildContext context) => AuthScaffold(
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_controller, _focus]),
+      builder: (context, child) {
+        final seconds = _controller.secondsRemaining;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AuthHeading('Check your email', icon: Icons.mail_outline),
+            const SizedBox(height: 8),
+            Text(
+              widget.details.email,
+              style: const TextStyle(
+                color: authInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _controller.changeEmail,
+                child: const Text('Change email'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Verification code',
+              style: TextStyle(color: authInk, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: SizedBox(
+                height: 54,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeSemantics(
+                      child: Row(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < VerificationController.codeLength;
+                            index++
+                          ) ...[
+                            if (index > 0) const SizedBox(width: 8),
+                            Expanded(child: _digitBox(index)),
+                          ],
+                        ],
                       ),
                     ),
-                  ),
-                  child: const Text('Resend code (demo)'),
+                    Semantics(
+                      label: 'Six-digit verification code',
+                      child: TextField(
+                        controller: _input,
+                        focusNode: _focus,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(
+                            VerificationController.codeLength,
+                          ),
+                        ],
+                        showCursor: false,
+                        style: const TextStyle(color: Colors.transparent),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
+                        onChanged: _controller.updateCode,
+                        onSubmitted: (_) => _controller.verify(),
+                      ),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: () => context.go(AppRoutes.welcome),
-                  child: const Text('Back to welcome'),
-                ),
-              ],
+              ),
             ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _controller.canVerify ? _controller.verify : null,
+              child: const Text('Verify & continue'),
+            ),
+            TextButton(
+              onPressed: seconds > 0
+                  ? null
+                  : () {
+                      _input.clear();
+                      _controller.updateCode('');
+                      _controller.resend();
+                      _focus.requestFocus();
+                    },
+              child: Text(
+                seconds > 0 ? 'Resend code in ${seconds}s' : 'Resend code',
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'UI preview. Enter six digits to continue.',
+              style: TextStyle(color: authMuted),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _digitBox(int index) {
+    final code = _controller.code;
+    final active = index == code.length && _focus.hasFocus;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F8F7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active ? authTeal : authBorder,
+          width: active ? 2 : 1,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          index < code.length ? code[index] : '',
+          style: const TextStyle(
+            color: authInk,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
