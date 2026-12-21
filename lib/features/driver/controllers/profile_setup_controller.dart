@@ -9,7 +9,13 @@ class ProfileSetupController extends ChangeNotifier {
 
   final profile = const DriverProfile();
   final vehicle = const VehicleSetup();
-  final pricing = const PricingSetup();
+  PricingSetup pricing = const PricingSetup();
+
+  void setPricePerKm(int value) {
+    pricing = PricingSetup(pricePerKm: value);
+    notifyListeners();
+  }
+
   final route = const RouteSetup();
   final homePoint = const HomePointSetup();
 

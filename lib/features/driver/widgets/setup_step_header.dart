@@ -18,25 +18,30 @@ class SetupStepHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: onBack == null ? 0 : 4,
+          vertical: 8,
+        ),
         child: Row(
           children: [
-            GestureDetector(
-              onTap: onBack,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFDCE5E3)),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.chevron_left,
-                  color: Color(0xFF0F2A29),
+            if (onBack != null) ...[
+              GestureDetector(
+                onTap: onBack,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFDCE5E3)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.chevron_left,
+                    color: Color(0xFF0F2A29),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
             Text(
               'Step ${currentStep + 1} of $totalSteps',
               style: const TextStyle(

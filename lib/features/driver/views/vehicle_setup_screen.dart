@@ -31,7 +31,7 @@ class VehicleSetupScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SetupStepHeader(
-                      currentStep: 1,
+                      currentStep: 0,
                       totalSteps: 4,
                       onBack: () {
                         if (context.canPop()) context.pop();
@@ -92,7 +92,7 @@ class VehicleSetupScreen extends StatelessWidget {
                       height: 54,
                       child: ElevatedButton(
                         onPressed: () =>
-                            context.go(AppRoutes.driverPricingSetup),
+                            context.push(AppRoutes.driverPricingSetup),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _teal,
                           foregroundColor: Colors.white,

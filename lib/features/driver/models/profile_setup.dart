@@ -53,15 +53,10 @@ class VehicleSetup {
 }
 
 class PricingSetup {
-  const PricingSetup({
-    this.baseFare = 3000,
-    this.perKmRate = 60,
-    this.monthlyRate = 7500,
-  });
+  const PricingSetup({this.pricePerKm = 1200});
 
-  final int baseFare;
-  final int perKmRate;
-  final int monthlyRate;
+  /// Monthly fee in LKR for each km from home to school.
+  final int pricePerKm;
 }
 
 class SchoolEntry {

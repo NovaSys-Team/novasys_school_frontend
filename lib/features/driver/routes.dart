@@ -14,6 +14,7 @@ import 'views/driver_ticket_page.dart';
 import 'views/debug_driver_account_page.dart';
 import 'views/finish_profile_screen.dart';
 import 'views/vehicle_setup_screen.dart';
+import 'views/pricing_setup_screen.dart';
 
 final driverRoutes = <RouteBase>[
   GoRoute(
@@ -23,6 +24,10 @@ final driverRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.driverVehicleSetup,
     builder: (context, state) => const VehicleSetupScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.driverPricingSetup,
+    builder: (context, state) => const PricingSetupScreen(),
   ),
   // Replace this debug-only builder with the owning team's Account view when
   // available. The shared /driver/* authentication guard still applies.
