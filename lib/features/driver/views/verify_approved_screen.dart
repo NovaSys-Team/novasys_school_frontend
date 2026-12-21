@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/routes.dart';
 import '../widgets/top_user_bar.dart';
 
 class VerifyApprovedScreen extends StatelessWidget {
@@ -117,9 +119,7 @@ class VerifyApprovedScreen extends StatelessWidget {
           width: double.infinity,
           height: 54,
           child: ElevatedButton(
-            onPressed: () {
-              // TODO: Navigate to complete account screen
-            },
+            onPressed: () => context.go(AppRoutes.driverFinishProfile),
             style: ElevatedButton.styleFrom(
               backgroundColor: _teal,
               foregroundColor: Colors.white,

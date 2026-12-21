@@ -34,11 +34,12 @@ class VehicleSetup {
   const VehicleSetup({
     this.make = 'Toyota',
     this.model = 'HiAce',
-    this.year = '2020',
-    this.plateNumber = 'CAB-1234',
+    this.year = '2019',
+    this.plateNumber = 'WP PH-4521',
     this.color = 'White',
     this.seatCapacity = 14,
     this.acAvailable = true,
+    this.femaleAttendant = true,
   });
 
   final String make;
@@ -48,6 +49,7 @@ class VehicleSetup {
   final String color;
   final int seatCapacity;
   final bool acAvailable;
+  final bool femaleAttendant;
 }
 
 class PricingSetup {

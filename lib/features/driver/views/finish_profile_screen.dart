@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/routes.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../widgets/setup_step_header.dart';
 import '../widgets/setup_form_card.dart';
@@ -282,9 +283,7 @@ class FinishProfileScreen extends StatelessWidget {
                       height: 54,
                       child: ElevatedButton(
                         onPressed: profileSetup.agreedToTerms
-                            ? () {
-                                // TODO: navigate to vehicle setup (D02)
-                              }
+                            ? () => context.push(AppRoutes.driverVehicleSetup)
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0A7C70),

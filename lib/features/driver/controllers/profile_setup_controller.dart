@@ -14,6 +14,27 @@ class ProfileSetupController extends ChangeNotifier {
   final homePoint = const HomePointSetup();
 
   bool agreedToTerms = false;
+  late bool airConditioned = vehicle.acAvailable;
+  late bool femaleAttendant = vehicle.femaleAttendant;
+
+  static const vehiclePhotoLabels = ['Front', 'Side', 'Inside', 'Plate'];
+  final Set<String> _vehiclePhotos = {'Front', 'Side'};
+  bool hasVehiclePhoto(String label) => _vehiclePhotos.contains(label);
+
+  void toggleVehiclePhoto(String label) {
+    if (!_vehiclePhotos.remove(label)) _vehiclePhotos.add(label);
+    notifyListeners();
+  }
+
+  void toggleAirConditioned() {
+    airConditioned = !airConditioned;
+    notifyListeners();
+  }
+
+  void toggleFemaleAttendant() {
+    femaleAttendant = !femaleAttendant;
+    notifyListeners();
+  }
 
   void toggleTerms() {
     agreedToTerms = !agreedToTerms;
