@@ -33,7 +33,7 @@ class SchoolsRouteSetupScreen extends StatelessWidget {
           }
         },
         onNext: ready
-            ? () => context.push(AppRoutes.driverHomePointSetup)
+            ? () => context.push(AppRoutes.driverHomePoint)
             : null,
         onFinishLater: () {
           if (context.canPop()) context.pop();

@@ -95,9 +95,9 @@ class RouteSetup {
 
 class HomePointSetup {
   const HomePointSetup({
-    this.latitude = 6.8649,
-    this.longitude = 79.8997,
-    this.address = '42 Galle Road, Nugegoda',
+    this.latitude = 6.9067,
+    this.longitude = 79.8947,
+    this.address = '18 Obeysekara Rd, Rajagiriya',
   });
 
   final double latitude;

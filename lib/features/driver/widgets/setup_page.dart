@@ -13,6 +13,7 @@ class SetupPage extends StatelessWidget {
     required this.onBack,
     required this.onNext,
     required this.onFinishLater,
+    this.nextLabel = 'Next',
   });
 
   /// Zero-based, as in [SetupStepHeader].
@@ -24,6 +25,7 @@ class SetupPage extends StatelessWidget {
   /// Next is disabled when null.
   final VoidCallback? onNext;
   final VoidCallback onFinishLater;
+  final String nextLabel;
 
   static const _ink = Color(0xFF0F2A29);
   static const _teal = Color(0xFF0A7C70);
@@ -118,7 +120,7 @@ class SetupPage extends StatelessWidget {
                 elevation: 0,
                 shape: shape,
               ),
-              child: const Text('Next', style: textStyle),
+              child: Text(nextLabel, style: textStyle),
             ),
           ),
         ),

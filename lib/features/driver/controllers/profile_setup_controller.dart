@@ -39,7 +39,23 @@ class ProfileSetupController extends ChangeNotifier {
   void removeArea(String area) =>
       _setRoute(areas: route.areas.where((a) => a != area).toList());
 
-  final homePoint = const HomePointSetup();
+  HomePointSetup homePoint = const HomePointSetup();
+
+  void setHomePoint(double latitude, double longitude) {
+    homePoint = HomePointSetup(
+      latitude: latitude,
+      longitude: longitude,
+      address: homePoint.address,
+    );
+    notifyListeners();
+  }
+
+  bool setupComplete = false;
+
+  void completeSetup() {
+    setupComplete = true;
+    notifyListeners();
+  }
 
   bool agreedToTerms = false;
   late bool airConditioned = vehicle.acAvailable;
