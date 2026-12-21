@@ -8,8 +8,13 @@ import 'views/driver_payout_page.dart';
 import 'views/driver_support_page.dart';
 import 'views/driver_ticket_page.dart';
 import 'views/debug_driver_account_page.dart';
+import 'views/finish_profile_screen.dart';
 
 final driverRoutes = <RouteBase>[
+  GoRoute(
+    path: AppRoutes.driverFinishProfile,
+    builder: (context, state) => const FinishProfileScreen(),
+  ),
   // Replace this debug-only builder with the owning team's Account view when
   // available. The shared /driver/* authentication guard still applies.
   if (kDebugMode)
