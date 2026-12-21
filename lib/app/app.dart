@@ -20,13 +20,6 @@ class StarterApp extends StatelessWidget {
         border: OutlineInputBorder(),
       ),
     ),
-    darkTheme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
     routerConfig: appRouter,
   );
 }
