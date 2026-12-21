@@ -24,7 +24,7 @@ class DemoAuthController extends ChangeNotifier {
       : role == ProfileRole.parent
       ? AppRoutes.home
       : canAccessDriver
-      ? AppRoutes.driverPayments
+      ? AppRoutes.driverVerifyDocuments
       : AppRoutes.driverUnavailable;
 
   void demoLogin(GoRouter router, ProfileRole selectedRole) {
