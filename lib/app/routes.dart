@@ -11,6 +11,7 @@ abstract final class AppRoutes {
   static const driverVehicleSetup = '/driver/setup/vehicle';
   static const driverPricingSetup = '/driver/setup/pricing';
   static const driverSchoolsSetup = '/driver/setup/schools';
+  static const driverHomePointSetup = '/driver/setup/home-point';
   static const driverSupport = '/driver/support';
   static const driverSupportNew = '/driver/support/new';
   static const driverTickets = '/driver/support/tickets';

@@ -62,23 +62,34 @@ class PricingSetup {
 class SchoolEntry {
   const SchoolEntry({
     required this.name,
-    required this.area,
+    required this.arriveAt,
+    required this.leaveAt,
   });
 
   final String name;
-  final String area;
+  final String arriveAt;
+  final String leaveAt;
 }
 
 class RouteSetup {
   const RouteSetup({
-    this.schools = const [
-      SchoolEntry(name: 'Royal College', area: 'Colombo 07'),
-      SchoolEntry(name: 'Visakha Vidyalaya', area: 'Colombo 05'),
-    ],
+    this.schools = demoSchools,
+    this.areas = const ['Rajagiriya', 'Nawala', 'Kotte'],
     this.startPoint = 'Nugegoda',
   });
 
+  static const demoSchools = [
+    SchoolEntry(name: 'Visakha Vidyalaya', arriveAt: '07:25', leaveAt: '13:40'),
+    SchoolEntry(name: 'Royal College', arriveAt: '07:35', leaveAt: '13:30'),
+    SchoolEntry(
+      name: 'St. Bridget’s Convent',
+      arriveAt: '07:20',
+      leaveAt: '13:45',
+    ),
+  ];
+
   final List<SchoolEntry> schools;
+  final List<String> areas;
   final String startPoint;
 }
 

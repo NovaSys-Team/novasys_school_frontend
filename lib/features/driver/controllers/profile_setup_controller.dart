@@ -16,7 +16,29 @@ class ProfileSetupController extends ChangeNotifier {
     notifyListeners();
   }
 
-  final route = const RouteSetup();
+  RouteSetup route = const RouteSetup();
+
+  void _setRoute({List<SchoolEntry>? schools, List<String>? areas}) {
+    route = RouteSetup(
+      schools: schools ?? route.schools,
+      areas: areas ?? route.areas,
+      startPoint: route.startPoint,
+    );
+    notifyListeners();
+  }
+
+  void addSchool(SchoolEntry school) =>
+      _setRoute(schools: [...route.schools, school]);
+
+  void removeSchool(SchoolEntry school) => _setRoute(
+    schools: route.schools.where((s) => s.name != school.name).toList(),
+  );
+
+  void addArea(String area) => _setRoute(areas: [...route.areas, area]);
+
+  void removeArea(String area) =>
+      _setRoute(areas: route.areas.where((a) => a != area).toList());
+
   final homePoint = const HomePointSetup();
 
   bool agreedToTerms = false;

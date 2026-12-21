@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
 import '../controllers/profile_setup_controller.dart';
+import '../widgets/dashed_border_painter.dart';
 import '../widgets/setup_form_card.dart';
 import '../widgets/setup_step_header.dart';
 
@@ -166,7 +167,13 @@ class VehicleSetupScreen extends StatelessWidget {
           aspectRatio: 1,
           child: uploaded
               ? slot
-              : CustomPaint(painter: const _DashedBorderPainter(), child: slot),
+              : CustomPaint(
+                  painter: const DashedBorderPainter(
+                    color: Color(0xFF9AABA8),
+                    radius: 12,
+                  ),
+                  child: slot,
+                ),
         ),
       ),
     );
@@ -232,28 +239,4 @@ class VehicleSetupScreen extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF9AABA8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final border = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
-      );
-    for (final metric in border.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 7) {
-        canvas.drawPath(metric.extractPath(d, d + 4), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }

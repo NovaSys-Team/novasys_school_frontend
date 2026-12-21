@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/routes.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../widgets/driver_widgets.dart';
-import '../widgets/setup_step_header.dart';
+import '../widgets/setup_page.dart';
 
 class PricingSetupScreen extends StatefulWidget {
   const PricingSetupScreen({super.key});
@@ -18,7 +18,6 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
-  static const _border = Color(0xFFDCE5E3);
 
   final _price = TextEditingController(
     text: _format(profileSetup.pricing.pricePerKm),
@@ -41,65 +40,23 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: profileSetup,
-        builder: (context, _) {
-          final price = profileSetup.pricing.pricePerKm;
-          return Column(
-            children: [
-              _centered(_header(), top: 12, bottom: 14),
-              const Divider(height: 1, thickness: 1, color: _border),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: _centered(_content(price), top: 20, bottom: 24),
-                ),
-              ),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFEEF2F1)),
-              _centered(_buttons(price), top: 14, bottom: 14),
-            ],
-          );
-        },
-      ),
-    ),
-  );
-
-  Widget _centered(
-    Widget child, {
-    required double top,
-    required double bottom,
-  }) => Padding(
-    padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: SizedBox(width: double.infinity, child: child),
-      ),
-    ),
-  );
-
-  Widget _header() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SetupStepHeader(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: profileSetup,
+    builder: (context, _) {
+      final price = profileSetup.pricing.pricePerKm;
+      return SetupPage(
         currentStep: 1,
-        totalSteps: 4,
+        title: 'Your price',
+        onBack: _back,
+        onNext: price > 0
+            ? () => context.push(AppRoutes.driverSchoolsSetup)
+            : null,
         onFinishLater: () {
           if (context.canPop()) context.pop();
         },
-      ),
-      const SizedBox(height: 14),
-      const Text(
-        'Your price',
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          color: _ink,
-        ),
-      ),
-    ],
+        child: _content(price),
+      );
+    },
   );
 
   Widget _content(int price) => Column(
@@ -254,51 +211,6 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buttons(int price) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-    );
-    const textStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
-    return Row(
-      children: [
-        Expanded(
-          flex: 118,
-          child: SizedBox(
-            height: 54,
-            child: OutlinedButton(
-              onPressed: _back,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _ink,
-                side: const BorderSide(color: _border),
-                shape: shape,
-              ),
-              child: const Text('Back', style: textStyle),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 222,
-          child: SizedBox(
-            height: 54,
-            child: ElevatedButton(
-              onPressed: price > 0
-                  ? () => context.push(AppRoutes.driverSchoolsSetup)
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: shape,
-              ),
-              child: const Text('Next', style: textStyle),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
