@@ -7,11 +7,6 @@ abstract final class AppRoutes {
   static const driverVerifyReview = '/driver/verify-documents/review';
   static const driverVerifyApproved = '/driver/verify-documents/approved';
   static const driverVerifyRejected = '/driver/verify-documents/rejected';
-  static const driverFinishProfile = '/driver/setup/profile';
-  static const driverVehicleSetup = '/driver/setup/vehicle';
-  static const driverPricingSetup = '/driver/setup/pricing';
-  static const driverSchoolsSetup = '/driver/setup/schools';
-  static const driverHomePoint = '/driver/setup/home-point';
   static const driverSupport = '/driver/support';
   static const driverSupportNew = '/driver/support/new';
   static const driverTickets = '/driver/support/tickets';
