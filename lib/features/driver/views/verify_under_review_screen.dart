@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/routes.dart';
+import '../controllers/verification_controller.dart';
+import '../widgets/top_user_bar.dart';
+import '../widgets/document_row.dart';
+
+class VerifyUnderReviewScreen extends StatelessWidget {
+  const VerifyUnderReviewScreen({super.key});
+
+  static const _bg = Color(0xFFF4F8F7);
+  static const _ink = Color(0xFF0F2A29);
+  static const _muted = Color(0xFF5E6F6D);
+  static const _tealDark = Color(0xFF0B3B3A);
+  static const _green = Color(0xFF157A40);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _bg,
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: verificationController,
+        builder: (context, _) => _buildBody(context),
+      ),
+    ),
+  );
+
+  Widget _buildBody(BuildContext context) {
+    final ctrl = verificationController;
+    final submitted = ctrl.submittedAt;
+    final timeStr = submitted != null
+        ? 'Today ${submitted.hour.toString().padLeft(2, '0')}:${submitted.minute.toString().padLeft(2, '0')}'
+        : 'Today 09:12';
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TopUserBar(),
+          const SizedBox(height: 14),
+          _buildBanner(timeStr),
+          const SizedBox(height: 18),
+          Text(
+            'Required documents · ${ctrl.doneCount} of ${ctrl.totalDocs}',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...ctrl.docs.map(
+            (doc) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DocumentRow(doc: doc),
+            ),
+          ),
+          const SizedBox(height: 4),
+          _buildWhatHappensNext(),
+          const SizedBox(height: 18),
+          _buildDemoActions(context),
+          const SizedBox(height: 14),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBanner(String timeStr) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF8EC),
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Under review',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: _green,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Thanks! Your documents are in the admin queue. '
+          'You will get a push when a decision is made.',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: _ink,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            _statColumn('QUEUE', '#${verificationController.queuePosition} of ${verificationController.queueTotal}'),
+            const SizedBox(width: 24),
+            _statColumn('AVG REVIEW', '~4 hours'),
+            const SizedBox(width: 24),
+            _statColumn('SUBMITTED', timeStr),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _statColumn(String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: _muted,
+          letterSpacing: 0.5,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        value,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          color: _tealDark,
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildWhatHappensNext() => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFDCE5E3)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'What happens next',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink),
+        ),
+        const SizedBox(height: 14),
+        _stepRow('1', 'Admin opens your documents, usually within 1 working day.'),
+        const SizedBox(height: 12),
+        _stepRow('2', 'You get a push notification with the decision.'),
+        const SizedBox(height: 12),
+        _stepRow('3', 'If approved, you can set up vehicle and start taking students.'),
+      ],
+    ),
+  );
+
+  Widget _stepRow(String number, String text) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: 24,
+        child: Text(
+          number,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: _tealDark,
+          ),
+        ),
+      ),
+      Expanded(
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: _muted,
+            height: 1.4,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildDemoActions(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFDCE5E3)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Demo actions',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: _muted,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  verificationController.simulateApproval();
+                  context.go(AppRoutes.driverVerifyApproved);
+                },
+                child: Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF157A40),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'Approve',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  verificationController.simulateRejection();
+                  context.go(AppRoutes.driverVerifyRejected);
+                },
+                child: Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2534B),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'Reject',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

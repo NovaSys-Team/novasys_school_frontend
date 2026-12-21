@@ -24,8 +24,10 @@ void main() {
     await tester.ensureVisible(find.text('Demo Driver Login'));
     await tester.tap(find.text('Demo Driver Login'));
     await tester.pumpAndSettle();
-    expect(location(), AppRoutes.driverPayments);
+    expect(location(), AppRoutes.driverVerifyDocuments);
     expect(demoAuth.canAccessDriver, isTrue);
+    appRouter.go(AppRoutes.driverPayments);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('My payouts'));
     await tester.pumpAndSettle();
     expect(find.text('LKR 96,900'), findsOneWidget);
@@ -152,7 +154,7 @@ void main() {
       ]) {
         appRouter.go(path);
         await tester.pumpAndSettle();
-        expect(location(), AppRoutes.driverPayments);
+        expect(location(), AppRoutes.driverVerifyDocuments);
       }
       appRouter.go('${AppRoutes.driverPayments}/payouts/PO-202610/statement');
       await tester.pumpAndSettle();
