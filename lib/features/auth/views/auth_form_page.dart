@@ -32,16 +32,36 @@ class _AuthFormPageState extends State<AuthFormPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_form.currentState!.validate()) return;
+  bool _busy = false;
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
     final router = GoRouter.of(context);
-    _password.clear();
-    _confirmation.clear();
+    final password = _password.text;
+    _busy = true;
+    final String? error;
     if (widget.isSignup) {
-      demoAuth.startRegistration(router, _name.text, _email.text);
+      error = await demoAuth.startRegistration(
+        router,
+        _name.text,
+        _email.text,
+        password,
+      );
+      // Keep what was typed if the code could not be sent, so it can be retried.
+      if (error == null) {
+        _password.clear();
+        _confirmation.clear();
+      }
     } else {
-      demoAuth.signIn(router, _email.text);
+      _password.clear();
+      _confirmation.clear();
+      error = await demoAuth.signIn(router, _email.text, password);
     }
+    _busy = false;
+    if (!mounted || error == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error)));
   }
 
   Future<void> _continueWithGoogle() async {

@@ -74,9 +74,12 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
     }
   }
 
-  void _save() {
-    if (!_form.currentState!.validate()) return;
-    demoAuth.completeProfile(
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    _saving = true;
+    final error = await demoAuth.completeProfile(
       GoRouter.of(context),
       widget.details,
       name: _name.text,
@@ -84,6 +87,11 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       role: _role,
       photo: _photo,
     );
+    _saving = false;
+    if (!mounted || error == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error)));
   }
 
   @override
