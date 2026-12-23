@@ -6,17 +6,21 @@ import 'package:novasys_school_frontend/features/driver/models/driver_support.da
 import 'package:novasys_school_frontend/features/parent/controllers/payment_controller.dart';
 import 'package:novasys_school_frontend/features/parent/controllers/support_controller.dart';
 
+import 'support/fake_driver_payment_api.dart';
+
 void main() {
   test(
     'monthly ledgers reconcile to payouts, 5% fee and unpaid amounts',
     () async {
-      final c = DriverPaymentController(delay: Duration.zero);
+      final c = DriverPaymentController(api: FakeDriverPaymentApi());
       addTearDown(c.dispose);
+      await c.selectMonth(DateTime(2026, 10));
       expect(c.count(StudentPaymentStatus.paid), 12);
       expect(c.count(StudentPaymentStatus.due), 1);
       expect(c.count(StudentPaymentStatus.overdue), 1);
-      expect(c.currentPayout!.net, 96900);
+      expect(c.currentPayout!.earnings, 102000);
       expect(c.currentPayout!.fee, 5100);
+      expect(c.currentPayout!.net, 96900);
       expect(c.currentPayout!.unpaid, 12456);
       for (var month = 6; month <= 11; month++) {
         await c.selectMonth(DateTime(2026, month));
@@ -35,7 +39,10 @@ void main() {
         );
         expect(c.count(StudentPaymentStatus.paid), p.paidCount);
         expect(c.students.every((s) => s.amount > 0), isTrue);
+        // fee and net are the backend's own figures, so this proves the app
+        // shows what the backend decided rather than its own 5% sum.
         expect(p.net, p.earnings - p.fee);
+        expect(p.fee, (p.earnings * 5 / 100).round());
       }
       expect(
         c.payouts.map((p) => p.status).toSet(),
@@ -43,12 +50,18 @@ void main() {
       );
       await c.selectMonth(DateTime(2025, 1));
       expect(c.students, isEmpty);
-      expect(c.currentPayout, isNull);
+      // A month the backend has nothing for is still a draft settlement, with
+      // every figure at zero.
+      expect(c.currentPayout!.status, DriverPayoutStatus.draft);
+      expect(c.currentPayout!.earnings, 0);
+      expect(c.currentPayout!.net, 0);
     },
   );
   test('search, idempotent reminders and bank changes do not mutate payments or Parent data', () async {
-    final c = DriverPaymentController(delay: Duration.zero);
+    final api = FakeDriverPaymentApi();
+    final c = DriverPaymentController(api: api);
     addTearDown(c.dispose);
+    await c.selectMonth(DateTime(2026, 10));
     final parentBalance = parentPayments.outstanding;
     final parentTickets = parentSupport.tickets.length;
     final student = c.students.first;
@@ -59,6 +72,9 @@ void main() {
     expect(await c.remind(student.id), isTrue);
     expect(await c.remind(student.id), isFalse);
     expect(await c.remind(c.students[2].id), isFalse);
+    // Only the one reminder ever reached the backend: a repeat and an
+    // already-paid child are both refused before the request is made.
+    expect(api.remindersSent, [int.parse(student.id)]);
     expect(c.students.first.status, StudentPaymentStatus.overdue);
     expect(c.students.first.amount, 5616);
     await expectLater(
@@ -70,6 +86,7 @@ void main() {
       ),
       throwsArgumentError,
     );
+    expect(api.accountNumbersSent, isEmpty);
     await c.changeBank(
       name: 'Sample Bank',
       holder: 'Ruwan',
@@ -77,8 +94,19 @@ void main() {
       branch: 'Kandy',
     );
     expect(c.bank.lastFour, '7890');
-    expect(c.currentPayout!.bank.lastFour, '7890');
-    expect(c.payout('PO-202609')!.bank.lastFour, '4417');
+    // The full account number is sent once and never comes back.
+    expect(
+      '${c.bank.name} ${c.bank.holder} ${c.bank.lastFour} ${c.bank.branch} '
+      '${c.bank.masked}',
+      isNot(contains('1234567890')),
+    );
+    // The backend records the account each settlement paid into, so a past
+    // payout still reports the account the money actually went to.
+    final past = c.payout('PO-202609')!;
+    expect(past.maskedAccount, 'Sample Bank ••4417');
+    expect(past.accountHolder, 'Ruwan Jayasinghe');
+    expect(past.branch, 'Nugegoda');
+    expect(past.bankName, 'Sample Bank');
     expect(parentPayments.outstanding, parentBalance);
     expect(parentSupport.tickets.length, parentTickets);
   });

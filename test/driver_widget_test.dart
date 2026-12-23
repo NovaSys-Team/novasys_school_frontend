@@ -11,10 +11,13 @@ import 'package:novasys_school_frontend/features/driver/models/driver_support.da
 import 'package:novasys_school_frontend/features/driver/views/driver_payments_page.dart';
 import 'package:novasys_school_frontend/features/driver/views/driver_support_page.dart';
 
+import 'support/fake_driver_payment_api.dart';
+
 void main() {
-  setUp(() {
+  setUp(() async {
     demoAuth.reset();
     demoAuth.demoLogin(appRouter, ProfileRole.driver);
+    await useFakeDriverPayments();
   });
   tearDown(demoAuth.reset);
 
@@ -29,10 +32,14 @@ void main() {
       await tester.pumpWidget(const StarterApp());
       await tester.pumpAndSettle();
       expect(find.text('Students (14)'), findsOneWidget);
+      // No row starts expanded any more, so open the first child's row.
+      await tester.ensureVisible(find.text('Thisal G.'));
+      await tester.tap(find.text('Thisal G.'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Send reminder'));
       await tester.tap(find.text('Send reminder'));
       await tester.pumpAndSettle();
-      expect(driverPayments.reminded('DP-202610-1'), isTrue);
+      expect(driverPayments.reminded('1001'), isTrue);
       expect(
         driverPayments.students.first.status,
         StudentPaymentStatus.overdue,
@@ -44,7 +51,7 @@ void main() {
             .widget<TextFormField>(find.byType(TextFormField).at(1))
             .controller!
             .text,
-        'DP-202610-1',
+        '1001',
       );
       appRouter.pop();
       await tester.pumpAndSettle();
@@ -87,17 +94,27 @@ void main() {
     appRouter.go(AppRoutes.driverBank);
     await tester.pumpWidget(const StarterApp());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save demo bank account'));
-    await tester.tap(find.text('Save demo bank account'));
+    await tester.ensureVisible(find.text('Save bank account'));
+    await tester.tap(find.text('Save bank account'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('digits for the demo account'), findsOneWidget);
+    expect(
+      find.textContaining('digits for your account number'),
+      findsOneWidget,
+    );
+    final before = driverPayments.payout('PO-202609')!;
     await tester.enterText(find.byType(TextFormField).at(3), '1234567890');
     await tester.enterText(find.byType(TextFormField).at(4), '1234567890');
-    await tester.ensureVisible(find.text('Save demo bank account'));
-    await tester.tap(find.text('Save demo bank account'));
+    await tester.ensureVisible(find.text('Save bank account'));
+    await tester.tap(find.text('Save bank account'));
     await tester.pumpAndSettle();
     expect(driverPayments.bank.lastFour, '7890');
-    expect(driverPayments.payout('PO-202609')!.bank.lastFour, '4417');
+    // Changing the account does not rewrite a past payout's figures.
+    final after = driverPayments.payout('PO-202609')!;
+    expect(after.earnings, before.earnings);
+    expect(after.net, before.net);
+    // ...and it still names the account that payout actually went into,
+    // not the one the driver has just moved to.
+    expect(after.maskedAccount, 'Sample Bank ••4417');
     expect(tester.takeException(), isNull);
   });
   testWidgets(

@@ -9,6 +9,8 @@ import 'package:novasys_school_frontend/features/parent/controllers/payment_cont
 import 'package:novasys_school_frontend/features/parent/views/notifications_page.dart';
 import 'package:novasys_school_frontend/features/parent/widgets/payment_widgets.dart';
 
+import 'support/fake_payment_api.dart';
+
 void main() {
   setUp(() {
     demoAuth.reset();
@@ -23,6 +25,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      parentPayments.api = FakePaymentApi(today: DateTime(2026, 12, 5));
+      parentPayments.clock = () => DateTime(2026, 12, 5);
       parentPayments.resetDemo();
       parentNotifications.setFilter(null);
       appRouter.go(AppRoutes.notifications);
@@ -72,8 +76,14 @@ void main() {
   testWidgets(
     'empty state supports pull-to-refresh and large text in dark mode',
     (tester) async {
-      final payments = PaymentController();
-      payments.resetDemo(PaymentDemoScenario.noSubscription);
+      // A parent with no transport assigned yet: nothing is billed at all.
+      final api = FakePaymentApi(today: DateTime(2026, 12, 5))
+        ..storedInvoices.clear()
+        ..storedPayments.clear();
+      final payments = PaymentController(
+        api: api,
+        clock: () => DateTime(2026, 12, 5),
+      );
       final inbox = NotificationController(payments: payments, seedDemo: false);
       addTearDown(inbox.dispose);
       addTearDown(payments.dispose);
