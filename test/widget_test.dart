@@ -200,7 +200,11 @@ void main() {
       await tester.pump(const Duration(seconds: 60));
       await tapText(tester, 'Resend code');
       expect(countdown, findsOneWidget);
-      await tester.enterText(find.byType(TextField), '845205');
+      expect(backend.resetCodesRequestedBy, [
+        'parent@example.test',
+        'parent@example.test',
+      ]);
+      await tester.enterText(find.byType(TextField), FakeAuthApi.code);
       await tester.pump();
       await tapText(tester, 'Verify & continue');
       expect(find.text('Set a new password'), findsOneWidget);
@@ -212,6 +216,7 @@ void main() {
       await tester.enterText(fields.at(1), 'new-password');
       await tapText(tester, 'Reset password');
       expect(find.text('Sign in'), findsWidgets);
+      expect(find.text(FakeAuthApi.passwordChanged), findsOneWidget);
       expect(demoAuth.email, isEmpty);
     },
   );

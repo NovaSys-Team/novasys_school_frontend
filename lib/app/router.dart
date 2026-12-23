@@ -103,12 +103,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.resetPassword,
-      redirect: (context, state) => switch (state.extra) {
-        EmailVerification(purpose: EmailVerificationPurpose.passwordRecovery) =>
-          null,
-        _ => AppRoutes.forgotPassword,
-      },
-      builder: (context, state) => const ResetPasswordPage(),
+      redirect: (context, state) =>
+          state.extra is PasswordResetCode ? null : AppRoutes.forgotPassword,
+      builder: (context, state) =>
+          ResetPasswordPage(details: state.extra! as PasswordResetCode),
     ),
     GoRoute(
       path: AppRoutes.seatRequests,

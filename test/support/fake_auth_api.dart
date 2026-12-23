@@ -38,6 +38,80 @@ class FakeAuthApi extends AuthApi {
     }
   }
 
+  /// The backend's reply to forgot-password: the same for every email.
+  static const resetCodeSent =
+      'If an account exists for this email address, a 6-digit password '
+      'reset code has been sent to it. It is valid for 15 minutes.';
+  static const passwordChanged =
+      'Your password has been changed. You can now sign in with it.';
+
+  /// Emails that asked for a password reset code, in order.
+  final resetCodesRequestedBy = <String>[];
+
+  /// Every reset-password call, in order.
+  final resetCalls = <({String email, String code, String newPassword})>[];
+  final _wrongResetAttempts = <String, int>{};
+  final _usedResetCodes = <String>{};
+
+  /// When set, forgot-password fails with this.
+  AuthApiException? forgotError;
+
+  /// When set, reset-password waits for it, so tests can see the spinner.
+  Completer<void>? resetGate;
+
+  @override
+  Future<String> forgotPassword(String email) async {
+    if (forgotError case final error?) throw error;
+    final key = email.toLowerCase();
+    resetCodesRequestedBy.add(key);
+    _wrongResetAttempts[key] = 0;
+    _usedResetCodes.remove(key);
+    return resetCodeSent;
+  }
+
+  @override
+  Future<String> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    resetCalls.add((email: email, code: code, newPassword: newPassword));
+    await resetGate?.future;
+    final key = email.toLowerCase();
+    if (!resetCodesRequestedBy.contains(key)) {
+      throw AuthApiException(
+        'No code was sent to this email. Please request a new code.',
+        statusCode: 400,
+      );
+    }
+    if (_usedResetCodes.contains(key)) {
+      throw AuthApiException(
+        'This code has already been used. Please request a new code.',
+        statusCode: 400,
+      );
+    }
+    if (code != FakeAuthApi.code) {
+      final wrong = _wrongResetAttempts[key] =
+          (_wrongResetAttempts[key] ?? 0) + 1;
+      throw AuthApiException(
+        'Wrong code. You have ${5 - wrong} attempts left.',
+        statusCode: 400,
+      );
+    }
+    _usedResetCodes.add(key);
+    if (_accounts[key] case final account?) {
+      _accounts[key] = _Account(
+        id: account.id,
+        email: account.email,
+        password: newPassword,
+        fullName: account.fullName,
+        role: account.role,
+        phone: account.phone,
+      );
+    }
+    return passwordChanged;
+  }
+
   void addAccount({
     required String email,
     required String password,

@@ -35,10 +35,8 @@ class VerificationController extends ChangeNotifier {
   bool get _busy => _verifying || _resending;
   bool get canVerify => _code.length == codeLength && !_busy;
 
-  /// Sign-up codes are checked by the backend. Password recovery has no
-  /// backend yet, so it still only checks the input format.
-  bool get _checkedByBackend =>
-      details.purpose == EmailVerificationPurpose.registration;
+  bool get _isRecovery =>
+      details.purpose == EmailVerificationPurpose.passwordRecovery;
 
   void updateCode(String value) {
     _code = value;
@@ -47,21 +45,26 @@ class VerificationController extends ChangeNotifier {
 
   void changeEmail() => _router.pop();
 
-  /// Sends a new code. Returns an error message for the UI, or null.
+  /// Sends a new code. Returns a message for the UI, or null: an error, or
+  /// for password recovery the backend's reply (the same for every email).
   Future<String?> resend() async {
     if (_secondsRemaining != 0 || _busy) return null;
-    if (_checkedByBackend) {
-      _resending = true;
-      notifyListeners();
-      final error = await demoAuth.sendVerificationCode(details.email);
-      if (_disposed) return null;
-      _resending = false;
-      notifyListeners();
-      if (error != null) return error;
-    }
-    _startCountdown();
+    _resending = true;
     notifyListeners();
-    return null;
+    final String? message;
+    final bool sent;
+    if (_isRecovery) {
+      final reply = await demoAuth.sendResetCode(details.email);
+      (sent, message) = (reply.sent, reply.message);
+    } else {
+      message = await demoAuth.sendVerificationCode(details.email);
+      sent = message == null;
+    }
+    if (_disposed) return null;
+    _resending = false;
+    if (sent) _startCountdown();
+    notifyListeners();
+    return message;
   }
 
   void _startCountdown() {
@@ -76,22 +79,28 @@ class VerificationController extends ChangeNotifier {
 
   /// Checks the code and moves on. Returns the backend's error message
   /// (for example "Wrong code. You have 4 attempts left."), or null.
+  ///
+  /// A password reset code is checked by the backend together with the new
+  /// password (POST /api/auth/reset-password), so it goes on to "Set a new
+  /// password". That screen is opened on top of this one: if the backend
+  /// says the code is wrong, Back returns here to correct it.
   Future<String?> verify() async {
     if (!canVerify) return null;
-    if (_checkedByBackend) {
-      _verifying = true;
-      notifyListeners();
-      final error = await demoAuth.verifyEmailCode(details.email, _code);
-      if (_disposed) return null;
-      _verifying = false;
-      notifyListeners();
-      if (error != null) return error;
+    if (_isRecovery) {
+      _router.push<void>(
+        AppRoutes.resetPassword,
+        extra: PasswordResetCode(email: details.email, code: _code),
+      );
+      return null;
     }
-    final destination = switch (details.purpose) {
-      EmailVerificationPurpose.registration => AppRoutes.completeProfile,
-      EmailVerificationPurpose.passwordRecovery => AppRoutes.resetPassword,
-    };
-    _router.pushReplacement<void>(destination, extra: details);
+    _verifying = true;
+    notifyListeners();
+    final error = await demoAuth.verifyEmailCode(details.email, _code);
+    if (_disposed) return null;
+    _verifying = false;
+    notifyListeners();
+    if (error != null) return error;
+    _router.pushReplacement<void>(AppRoutes.completeProfile, extra: details);
     return null;
   }
 

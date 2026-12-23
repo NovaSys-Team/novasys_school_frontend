@@ -18,3 +18,13 @@ class EmailVerification {
   /// verified by Google): Complete profile then finishes with Google.
   final bool viaGoogle;
 }
+
+/// What "Set a new password" needs: the email and the 6-digit reset code
+/// typed on "Check your email". The backend checks the code together with
+/// the new password (POST /api/auth/reset-password).
+class PasswordResetCode {
+  const PasswordResetCode({required this.email, required this.code});
+
+  final String email;
+  final String code;
+}
