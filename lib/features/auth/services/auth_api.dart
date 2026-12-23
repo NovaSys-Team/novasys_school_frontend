@@ -74,6 +74,28 @@ class AuthApi {
     return LoginResult.fromJson(data);
   }
 
+  /// POST /api/auth/google with a Google ID token. Without [role], a person
+  /// who has no account yet gets [GoogleRoleRequired] (nothing is created);
+  /// with [role] ('PARENT' or 'DRIVER') the account is created and signed in.
+  Future<GoogleSignInReply> google({
+    required String idToken,
+    String? role,
+  }) async {
+    final data = await _send(
+      () => _dio.post<Object?>(
+        '/api/auth/google',
+        data: {'idToken': idToken, 'role': ?role},
+      ),
+    );
+    if (data['roleRequired'] == true) {
+      return GoogleRoleRequired(
+        email: data['email'] as String? ?? '',
+        fullName: data['fullName'] as String? ?? '',
+      );
+    }
+    return GoogleLoggedIn(LoginResult.fromJson(data));
+  }
+
   /// GET /api/parent/me with the login token.
   Future<ParentProfile> me(String token) async {
     final data = await _send(
@@ -169,6 +191,27 @@ class LoginResult {
   /// 'PARENT' or 'DRIVER'.
   final String role;
   final DateTime? expiresAt;
+}
+
+/// The answer of POST /api/auth/google.
+sealed class GoogleSignInReply {
+  const GoogleSignInReply();
+}
+
+/// Signed in (existing account, or a new one was just created): the same
+/// data as a password login.
+class GoogleLoggedIn extends GoogleSignInReply {
+  const GoogleLoggedIn(this.login);
+
+  final LoginResult login;
+}
+
+/// No account yet: the app must ask "parent or driver?" and call again.
+class GoogleRoleRequired extends GoogleSignInReply {
+  const GoogleRoleRequired({required this.email, required this.fullName});
+
+  final String email;
+  final String fullName;
 }
 
 /// The "data" of GET /api/parent/me.

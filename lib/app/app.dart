@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'messenger.dart';
 import 'router.dart';
 
 class StarterApp extends StatelessWidget {
@@ -9,6 +10,7 @@ class StarterApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp.router(
     title: 'School transport prototype',
     debugShowCheckedModeBanner: false,
+    scaffoldMessengerKey: appMessenger,
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: const ColorScheme.light(

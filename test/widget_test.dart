@@ -6,9 +6,11 @@ import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_cont
 import 'package:novasys_school_frontend/features/auth/views/splash_page.dart';
 
 import 'support/fake_auth_api.dart';
+import 'support/fake_secure_storage.dart';
 
 void main() {
   late FakeAuthApi backend;
+  final storage = fakeSecureStorage;
 
   setUp(() {
     backend = FakeAuthApi();
@@ -97,6 +99,9 @@ void main() {
     await tapText(tester, 'Save profile');
     expect(find.text('Hi Demo Parent'), findsOneWidget);
     expect(demoAuth.mobile, '+94 77 123 4567');
+    // Registration keeps the parent signed in: only the token is saved.
+    expect(storage.values['auth_token'], isNotEmpty);
+    expect(storage.values.values, isNot(contains('long-password')));
     await tapText(tester, 'Find');
     await tapText(tester, 'Track trips');
     expect(find.text('No demo trips yet'), findsOneWidget);
@@ -108,6 +113,7 @@ void main() {
     await tapText(tester, 'End demo session');
     expect(find.text('Safe rides to school, every day'), findsOneWidget);
     expect(demoAuth.email, isEmpty);
+    expect(storage.values, isEmpty);
   });
 
   testWidgets('Login works on a small screen with keyboard inset', (

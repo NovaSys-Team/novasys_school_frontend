@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../controllers/auth_validation.dart';
 import '../controllers/demo_auth_controller.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/busy_label.dart';
 import '../widgets/google_sign_in_button.dart';
 import '../widgets/password_field.dart';
 
@@ -38,7 +39,7 @@ class _AuthFormPageState extends State<AuthFormPage> {
     if (_busy || !_form.currentState!.validate()) return;
     final router = GoRouter.of(context);
     final password = _password.text;
-    _busy = true;
+    setState(() => _busy = true);
     final String? error;
     if (widget.isSignup) {
       error = await demoAuth.startRegistration(
@@ -57,16 +58,24 @@ class _AuthFormPageState extends State<AuthFormPage> {
       _confirmation.clear();
       error = await demoAuth.signIn(router, _email.text, password);
     }
-    _busy = false;
-    if (!mounted || error == null) return;
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(error)));
   }
 
+  bool _googleBusy = false;
+
   Future<void> _continueWithGoogle() async {
-    final message = await demoAuth.continueWithGoogle();
-    if (!mounted || message == null) return;
+    if (_busy || _googleBusy) return;
+    final router = GoRouter.of(context);
+    setState(() => _googleBusy = true);
+    final message = await demoAuth.continueWithGoogle(router);
+    if (!mounted) return;
+    setState(() => _googleBusy = false);
+    if (message == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -168,8 +177,12 @@ class _AuthFormPageState extends State<AuthFormPage> {
               ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _submit,
-              child: Text(isSignup ? 'Create account' : 'Sign in'),
+              onPressed: _busy || _googleBusy ? null : _submit,
+              child: BusyLabel(
+                busy: _busy,
+                label: isSignup ? 'Create account' : 'Sign in',
+                busyLabel: isSignup ? 'Sending code…' : 'Signing in…',
+              ),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -184,7 +197,10 @@ class _AuthFormPageState extends State<AuthFormPage> {
                 ],
               ),
             ),
-            GoogleSignInButton(onPressed: _continueWithGoogle),
+            GoogleSignInButton(
+              busy: _googleBusy,
+              onPressed: _busy ? null : _continueWithGoogle,
+            ),
             TextButton(
               onPressed: () =>
                   demoAuth.switchForm(GoRouter.of(context), isSignup: isSignup),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../controllers/verification_controller.dart';
 import '../models/email_verification.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/busy_label.dart';
 
 class VerifyPage extends StatefulWidget {
   const VerifyPage({super.key, required this.details});
@@ -137,12 +138,23 @@ class _VerifyPageState extends State<VerifyPage> {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _controller.canVerify ? _verify : null,
-              child: const Text('Verify & continue'),
+              child: BusyLabel(
+                busy: _controller.verifying,
+                label: 'Verify & continue',
+                busyLabel: 'Verifying…',
+              ),
             ),
             TextButton(
-              onPressed: seconds > 0 ? null : _resend,
-              child: Text(
-                seconds > 0 ? 'Resend code in ${seconds}s' : 'Resend code',
+              onPressed:
+                  seconds > 0 || _controller.verifying || _controller.resending
+                  ? null
+                  : _resend,
+              child: BusyLabel(
+                busy: _controller.resending,
+                label: seconds > 0
+                    ? 'Resend code in ${seconds}s'
+                    : 'Resend code',
+                busyLabel: 'Sending code…',
               ),
             ),
             // Password recovery has no backend yet, so it is still a preview.

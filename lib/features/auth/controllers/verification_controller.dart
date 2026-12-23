@@ -20,12 +20,20 @@ class VerificationController extends ChangeNotifier {
   Timer? _timer;
   String _code = '';
   int _secondsRemaining = 0;
-  bool _busy = false;
+  bool _verifying = false;
+  bool _resending = false;
   bool _disposed = false;
 
   String get code => _code;
   int get secondsRemaining => _secondsRemaining;
-  bool get canVerify => _code.length == codeLength;
+
+  /// True while the backend checks the code.
+  bool get verifying => _verifying;
+
+  /// True while the backend sends a new code.
+  bool get resending => _resending;
+  bool get _busy => _verifying || _resending;
+  bool get canVerify => _code.length == codeLength && !_busy;
 
   /// Sign-up codes are checked by the backend. Password recovery has no
   /// backend yet, so it still only checks the input format.
@@ -43,10 +51,12 @@ class VerificationController extends ChangeNotifier {
   Future<String?> resend() async {
     if (_secondsRemaining != 0 || _busy) return null;
     if (_checkedByBackend) {
-      _busy = true;
+      _resending = true;
+      notifyListeners();
       final error = await demoAuth.sendVerificationCode(details.email);
-      _busy = false;
       if (_disposed) return null;
+      _resending = false;
+      notifyListeners();
       if (error != null) return error;
     }
     _startCountdown();
@@ -67,12 +77,14 @@ class VerificationController extends ChangeNotifier {
   /// Checks the code and moves on. Returns the backend's error message
   /// (for example "Wrong code. You have 4 attempts left."), or null.
   Future<String?> verify() async {
-    if (!canVerify || _busy) return null;
+    if (!canVerify) return null;
     if (_checkedByBackend) {
-      _busy = true;
+      _verifying = true;
+      notifyListeners();
       final error = await demoAuth.verifyEmailCode(details.email, _code);
-      _busy = false;
       if (_disposed) return null;
+      _verifying = false;
+      notifyListeners();
       if (error != null) return error;
     }
     final destination = switch (details.purpose) {

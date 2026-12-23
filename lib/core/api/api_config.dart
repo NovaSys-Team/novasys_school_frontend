@@ -13,4 +13,14 @@ abstract final class ApiConfig {
     'NOVA_API_BASE_URL',
     defaultValue: 'http://localhost:8080',
   );
+
+  /// The Google "Web application" OAuth client ID - the same value the
+  /// backend has in NOVASYS_GOOGLE_CLIENT_ID. Google puts it in the ID
+  /// token's audience, and the backend accepts only tokens made for it.
+  /// It is never written in code; pass it when running the app:
+  ///   --dart-define=NOVA_GOOGLE_SERVER_CLIENT_ID=1234-abc.apps.googleusercontent.com
+  /// Empty when not given: "Continue with Google" then explains that.
+  static const googleServerClientId = String.fromEnvironment(
+    'NOVA_GOOGLE_SERVER_CLIENT_ID',
+  );
 }

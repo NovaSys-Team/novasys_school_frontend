@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:novasys_school_frontend/features/auth/services/auth_api.dart';
 
 /// A stand-in for the backend in widget tests: keeps accounts in memory and
@@ -73,11 +75,19 @@ class FakeAuthApi extends AuthApi {
     );
   }
 
+  /// How many times sign-in was called.
+  int loginCalls = 0;
+
+  /// When set, sign-in waits for it, so tests can see the loading state.
+  Completer<void>? loginGate;
+
   @override
   Future<LoginResult> login({
     required String email,
     required String password,
   }) async {
+    loginCalls++;
+    await loginGate?.future;
     final account = _accounts[email.toLowerCase()];
     if (account == null || account.password != password) {
       throw AuthApiException('Invalid email or password', statusCode: 401);
@@ -88,14 +98,84 @@ class FakeAuthApi extends AuthApi {
       fullName: account.fullName,
       email: account.email,
       role: account.role,
+      // Like the backend: tokens last 24 hours.
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
     );
   }
 
+  /// Google ID tokens this fake "Google" knows: token -> (email, name).
+  final googleTokens = <String, ({String email, String name})>{};
+
+  /// Every POST /api/auth/google call, in order.
+  final googleCalls = <({String idToken, String? role})>[];
+
+  /// When set, POST /api/auth/google fails with this.
+  AuthApiException? googleError;
+
+  @override
+  Future<GoogleSignInReply> google({
+    required String idToken,
+    String? role,
+  }) async {
+    googleCalls.add((idToken: idToken, role: role));
+    if (googleError case final error?) throw error;
+    final google = googleTokens[idToken];
+    if (google == null) {
+      throw AuthApiException(
+        'Google sign-in failed: the Google token is not valid. '
+        'Please try again.',
+        statusCode: 401,
+      );
+    }
+    var account = _accounts[google.email];
+    if (account == null) {
+      if (role == null) {
+        return GoogleRoleRequired(email: google.email, fullName: google.name);
+      }
+      addAccount(
+        email: google.email,
+        password: 'no-password-${_accounts.length}',
+        fullName: google.name,
+        role: role,
+      );
+      account = _accounts[google.email]!;
+    }
+    if (account.role == 'ADMIN') {
+      throw AuthApiException(
+        'Admin accounts must sign in on the admin web page.',
+        statusCode: 403,
+      );
+    }
+    return GoogleLoggedIn(
+      LoginResult(
+        token: 'test-token-${account.id}',
+        id: account.id,
+        fullName: account.fullName,
+        email: account.email,
+        role: account.role,
+        expiresAt: DateTime.now().add(const Duration(hours: 24)),
+      ),
+    );
+  }
+
+  /// When set, GET /api/parent/me fails with this instead of answering:
+  /// e.g. "no internet" (no status code) or a 403.
+  Object? meError;
+
+  /// When set, GET /api/parent/me waits for it: a server that is very slow.
+  Completer<void>? meGate;
+
   @override
   Future<ParentProfile> me(String token) async {
-    final account = _accounts.values.firstWhere(
-      (account) => token == 'test-token-${account.id}',
-    );
+    await meGate?.future;
+    final error = meError;
+    if (error != null) throw error;
+    final account = _accounts.values
+        .where((account) => token == 'test-token-${account.id}')
+        .firstOrNull;
+    if (account == null) {
+      throw AuthApiException('Unauthorized', statusCode: 401);
+    }
     return ParentProfile(
       id: account.id,
       fullName: account.fullName,

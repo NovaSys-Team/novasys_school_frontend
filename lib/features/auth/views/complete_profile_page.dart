@@ -8,6 +8,7 @@ import '../controllers/auth_validation.dart';
 import '../controllers/demo_auth_controller.dart';
 import '../models/email_verification.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/busy_label.dart';
 
 class CompleteProfilePage extends StatefulWidget {
   const CompleteProfilePage({super.key, required this.details});
@@ -76,19 +77,31 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
 
   bool _saving = false;
 
+  /// Google sign-up: the name and email come from Google and cannot be
+  /// changed here, and the mobile number is not asked for, because
+  /// POST /api/auth/google does not take one (it would be lost).
+  bool get _viaGoogle => widget.details.viaGoogle;
+
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
-    _saving = true;
-    final error = await demoAuth.completeProfile(
-      GoRouter.of(context),
-      widget.details,
-      name: _name.text,
-      mobile: _mobile.text,
-      role: _role,
-      photo: _photo,
-    );
-    _saving = false;
-    if (!mounted || error == null) return;
+    setState(() => _saving = true);
+    final error = _viaGoogle
+        ? await demoAuth.completeGoogleProfile(
+            GoRouter.of(context),
+            role: _role,
+            photo: _photo,
+          )
+        : await demoAuth.completeProfile(
+            GoRouter.of(context),
+            widget.details,
+            name: _name.text,
+            mobile: _mobile.text,
+            role: _role,
+            photo: _photo,
+          );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (error == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(error)));
@@ -126,10 +139,12 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
           const SizedBox(height: 20),
           TextFormField(
             controller: _name,
+            readOnly: _viaGoogle,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(labelText: 'Full name'),
-            validator: AuthValidation.name,
+            // A Google name cannot be edited here, so it must not block saving.
+            validator: _viaGoogle ? null : AuthValidation.name,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -137,15 +152,17 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
             initialValue: widget.details.email,
             decoration: const InputDecoration(labelText: 'Email'),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _mobile,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Mobile number (optional)',
+          if (!_viaGoogle) ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _mobile,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Mobile number (optional)',
+              ),
+              validator: AuthValidation.mobile,
             ),
-            validator: AuthValidation.mobile,
-          ),
+          ],
           const SizedBox(height: 20),
           const Text(
             'I am a',
@@ -171,8 +188,12 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
           ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _pickingPhoto ? null : _save,
-            child: const Text('Save profile'),
+            onPressed: _pickingPhoto || _saving ? null : _save,
+            child: BusyLabel(
+              busy: _saving,
+              label: 'Save profile',
+              busyLabel: 'Saving profile…',
+            ),
           ),
         ],
       ),

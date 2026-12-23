@@ -54,7 +54,9 @@ class AuthScaffold extends StatelessWidget {
         backgroundColor: Colors.white,
         body: SafeArea(
           child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            // Scrolling must not close the keyboard: with it open, the user
+            // needs to scroll down to the fields and buttons below it.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
             padding: const EdgeInsets.all(24),
             child: Center(
               child: ConstrainedBox(
