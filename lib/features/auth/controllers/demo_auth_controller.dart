@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../app/messenger.dart';
 import '../../../app/routes.dart';
 import '../models/email_verification.dart';
 import '../services/auth_api.dart';
@@ -119,14 +121,67 @@ class DemoAuthController extends ChangeNotifier {
     }
   }
 
-  void startRecovery(GoRouter router, String email) {
-    router.push<void>(
-      AppRoutes.verify,
-      extra: EmailVerification(
-        email: email.trim(),
-        purpose: EmailVerificationPurpose.passwordRecovery,
-      ),
-    );
+  /// "Send reset code": asks the backend to email a reset code, then opens
+  /// "Check your email". Returns the message to show: the backend's reply
+  /// (the same for every email, on purpose), or the error if the call failed
+  /// (then the screen stays open).
+  Future<String> startRecovery(GoRouter router, String email) async {
+    final reply = await sendResetCode(email);
+    if (reply.sent) {
+      router.push<void>(
+        AppRoutes.verify,
+        extra: EmailVerification(
+          email: email.trim(),
+          purpose: EmailVerificationPurpose.passwordRecovery,
+        ),
+      );
+    }
+    return reply.message;
+  }
+
+  /// POST /api/auth/forgot-password. [sent] is false when the call failed;
+  /// [message] is then the error, otherwise the backend's reply.
+  Future<({bool sent, String message})> sendResetCode(String email) async {
+    try {
+      final message = await _api.forgotPassword(email.trim());
+      return (sent: true, message: message);
+    } on AuthApiException catch (error) {
+      return (sent: false, message: error.message);
+    }
+  }
+
+  /// "Reset password": POST /api/auth/reset-password with the code from
+  /// "Check your email". On success it opens sign-in and shows the backend's
+  /// message there. Otherwise returns the backend's error (for example
+  /// "Wrong code. You have 4 attempts left.").
+  Future<String?> resetPassword(
+    GoRouter router,
+    PasswordResetCode details,
+    String newPassword,
+  ) async {
+    final String message;
+    try {
+      message = await _api.resetPassword(
+        email: details.email,
+        code: details.code,
+        newPassword: newPassword,
+      );
+    } on AuthApiException catch (error) {
+      return error.message;
+    }
+    router.go(AppRoutes.login);
+    appMessenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message.isEmpty
+                ? 'Your password has been changed. You can now sign in with it.'
+                : message,
+          ),
+        ),
+      );
+    return null;
   }
 
   /// Signs in with the backend. Returns an error message for the UI, or null

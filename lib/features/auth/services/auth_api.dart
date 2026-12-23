@@ -60,6 +60,28 @@ class AuthApi {
         ),
       );
 
+  /// POST /api/auth/forgot-password: asks for a password reset code by
+  /// email. Returns the backend's message, which is deliberately the same
+  /// for every email address (it never reveals whether an account exists).
+  Future<String> forgotPassword(String email) => _sendForMessage(
+    () =>
+        _dio.post<Object?>('/api/auth/forgot-password', data: {'email': email}),
+  );
+
+  /// POST /api/auth/reset-password. Returns the backend's success message.
+  /// A wrong, expired or used code, or a refused password, throws an
+  /// [AuthApiException] with the backend's message.
+  Future<String> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) => _sendForMessage(
+    () => _dio.post<Object?>(
+      '/api/auth/reset-password',
+      data: {'email': email, 'code': code, 'newPassword': newPassword},
+    ),
+  );
+
   /// POST /api/auth/login.
   Future<LoginResult> login({
     required String email,
@@ -112,6 +134,21 @@ class AuthApi {
   Future<Map<String, dynamic>> _send(
     Future<Response<Object?>> Function() call,
   ) async {
+    final data = (await _reply(call))['data'];
+    return data is Map<String, dynamic> ? data : const {};
+  }
+
+  /// Runs one call and returns the reply's "message" (empty if it has none),
+  /// or throws an [AuthApiException] with the backend's message.
+  Future<String> _sendForMessage(
+    Future<Response<Object?>> Function() call,
+  ) async => _messageOf(await _reply(call)) ?? '';
+
+  /// Runs one call and returns the whole successful reply, or throws an
+  /// [AuthApiException] with the backend's message.
+  Future<Map<String, dynamic>> _reply(
+    Future<Response<Object?>> Function() call,
+  ) async {
     final Response<Object?> response;
     try {
       response = await call();
@@ -139,8 +176,7 @@ class AuthApi {
         statusCode: response.statusCode,
       );
     }
-    final data = body['data'];
-    return data is Map<String, dynamic> ? data : const {};
+    return body;
   }
 
   static String? _messageOf(Object? body) {

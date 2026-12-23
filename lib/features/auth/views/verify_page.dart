@@ -157,15 +157,6 @@ class _VerifyPageState extends State<VerifyPage> {
                 busyLabel: 'Sending code…',
               ),
             ),
-            // Password recovery has no backend yet, so it is still a preview.
-            if (widget.details.purpose ==
-                EmailVerificationPurpose.passwordRecovery) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'UI preview. Enter six digits to continue.',
-                style: TextStyle(color: authMuted),
-              ),
-            ],
           ],
         );
       },
