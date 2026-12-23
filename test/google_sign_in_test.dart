@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novasys_school_frontend/app/app.dart';
 import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
+import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 import 'package:novasys_school_frontend/features/auth/services/auth_api.dart';
 import 'package:novasys_school_frontend/features/auth/services/google_auth.dart';
 
@@ -242,6 +244,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(google.calls, 1);
     expect(find.text('Hi Demo Parent'), findsOneWidget);
+  });
+
+  group('Phone in dark mode', () {
+    /// The colour the text is really drawn in.
+    Color textColor(WidgetTester tester, Finder text) =>
+        tester.renderObject<RenderParagraph>(text).text.style!.color!;
+    Color fieldTextColor(WidgetTester tester, int index) => tester
+        .widget<EditableText>(find.byType(EditableText).at(index))
+        .style
+        .color!;
+    bool isDark(Color color) => color.computeLuminance() < 0.1;
+
+    setUp(() {
+      final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    });
+
+    testWidgets('Complete profile (Google): name, email and roles are dark, '
+        'read-only fields are not disabled, roles can be tapped', (
+      tester,
+    ) async {
+      backend.googleTokens[_googleToken] = (
+        email: 'new.parent@gmail.com',
+        name: 'New Parent',
+      );
+      await open(tester, AppRoutes.signup);
+      await tapGoogle(tester);
+      expect(find.text('Complete your profile'), findsOneWidget);
+
+      for (final index in [0, 1]) {
+        final field = tester.widget<TextField>(
+          find.byType(TextField).at(index),
+        );
+        expect(field.readOnly, isTrue);
+        expect(field.enabled, isNot(false), reason: 'read-only, not disabled');
+        expect(
+          isDark(fieldTextColor(tester, index)),
+          isTrue,
+          reason: 'field $index text must be the normal dark colour',
+        );
+      }
+      for (final label in ['Parent', 'Driver', 'I am a']) {
+        expect(
+          isDark(textColor(tester, find.text(label))),
+          isTrue,
+          reason: '"$label" must be the normal dark colour',
+        );
+      }
+      for (final tile in tester.widgetList<RadioListTile<ProfileRole>>(
+        find.byType(RadioListTile<ProfileRole>),
+      )) {
+        expect(tile.enabled, isNot(false));
+      }
+
+      final driver = find.text('Driver');
+      await tester.ensureVisible(driver);
+      await tester.tap(driver);
+      await tester.pumpAndSettle();
+      final save = find.text('Save profile');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(backend.googleCalls.last.role, 'DRIVER');
+    });
+
+    testWidgets('Create account: typed text and the terms label are dark', (
+      tester,
+    ) async {
+      await open(tester, AppRoutes.signup);
+      await tester.enterText(find.byType(TextFormField).first, 'Someone');
+      await tester.pump();
+
+      expect(isDark(fieldTextColor(tester, 0)), isTrue);
+      expect(
+        isDark(
+          textColor(
+            tester,
+            find.text('I agree to the Terms and Privacy Policy'),
+          ),
+        ),
+        isTrue,
+      );
+    });
   });
 
   test('Without a client ID the real GoogleAuth explains how to set it', () {
