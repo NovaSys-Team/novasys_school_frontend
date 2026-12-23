@@ -34,7 +34,7 @@ class MorePage extends StatelessWidget {
       const SizedBox(height: 24),
       OutlinedButton.icon(
         onPressed: () {
-          demoAuth.reset();
+          demoAuth.signOut();
           context.go(AppRoutes.welcome);
         },
         icon: const Icon(Icons.logout),

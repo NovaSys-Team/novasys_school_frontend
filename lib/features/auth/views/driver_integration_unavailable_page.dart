@@ -21,7 +21,7 @@ class DriverIntegrationUnavailablePage extends StatelessWidget {
         ),
         TextButton(
           onPressed: () {
-            demoAuth.reset();
+            demoAuth.signOut();
             context.go(AppRoutes.welcome);
           },
           child: const Text('Return to Welcome'),

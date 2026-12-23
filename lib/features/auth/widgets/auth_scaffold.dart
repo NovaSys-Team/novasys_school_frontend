@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/app.dart';
 import '../../../app/routes.dart';
 
 const authTeal = Color(0xFF0A7C70);
@@ -16,7 +17,9 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // Always the light theme: these screens have a white background, so with
+    // the phone in dark mode the dark theme's pale text would be unreadable.
+    final theme = appLightTheme;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
     );
@@ -54,7 +57,9 @@ class AuthScaffold extends StatelessWidget {
         backgroundColor: Colors.white,
         body: SafeArea(
           child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            // Scrolling must not close the keyboard: with it open, the user
+            // needs to scroll down to the fields and buttons below it.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
             padding: const EdgeInsets.all(24),
             child: Center(
               child: ConstrainedBox(

@@ -115,7 +115,7 @@ class DriverScaffold extends StatelessWidget {
                 tooltip: 'End demo session',
                 icon: const Icon(Icons.logout),
                 onPressed: () {
-                  demoAuth.reset();
+                  demoAuth.signOut();
                   context.go(AppRoutes.welcome);
                 },
               ),

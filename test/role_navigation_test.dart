@@ -6,8 +6,11 @@ import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
 import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 
+import 'support/fake_auth_api.dart';
+
 void main() {
   setUp(() {
+    demoAuth.api = FakeAuthApi();
     demoAuth.reset();
     appRouter.go(AppRoutes.welcome);
   });
@@ -122,7 +125,13 @@ void main() {
   ) async {
     await tester.pumpWidget(const StarterApp());
     demoAuth.demoLogin(appRouter, ProfileRole.driver);
-    demoAuth.completeProfile(
+    await demoAuth.startRegistration(
+      appRouter,
+      'Driver',
+      'driver@example.test',
+      'made-up-pass-1',
+    );
+    await demoAuth.completeProfile(
       appRouter,
       const EmailVerification(
         email: 'driver@example.test',

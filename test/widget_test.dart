@@ -5,8 +5,16 @@ import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
 import 'package:novasys_school_frontend/features/auth/views/splash_page.dart';
 
+import 'support/fake_auth_api.dart';
+import 'support/fake_secure_storage.dart';
+
 void main() {
+  late FakeAuthApi backend;
+  final storage = fakeSecureStorage;
+
   setUp(() {
+    backend = FakeAuthApi();
+    demoAuth.api = backend;
     demoAuth.reset();
     appRouter.go(AppRoutes.root);
   });
@@ -67,6 +75,11 @@ void main() {
 
     expect(find.text('Check your email'), findsOneWidget);
     expect(find.text('parent@example.test'), findsOneWidget);
+    expect(backend.codesSentTo, ['parent@example.test']);
+    expect(
+      find.text('UI preview. Enter six digits to continue.'),
+      findsNothing,
+    );
     final verify = find.widgetWithText(FilledButton, 'Verify & continue');
     expect(tester.widget<FilledButton>(verify).onPressed, isNull);
     final code = find.byType(TextField);
@@ -86,6 +99,9 @@ void main() {
     await tapText(tester, 'Save profile');
     expect(find.text('Hi Demo Parent'), findsOneWidget);
     expect(demoAuth.mobile, '+94 77 123 4567');
+    // Registration keeps the parent signed in: only the token is saved.
+    expect(storage.values['auth_token'], isNotEmpty);
+    expect(storage.values.values, isNot(contains('long-password')));
     await tapText(tester, 'Find');
     await tapText(tester, 'Track trips');
     expect(find.text('No demo trips yet'), findsOneWidget);
@@ -97,6 +113,7 @@ void main() {
     await tapText(tester, 'End demo session');
     expect(find.text('Safe rides to school, every day'), findsOneWidget);
     expect(demoAuth.email, isEmpty);
+    expect(storage.values, isEmpty);
   });
 
   testWidgets('Login works on a small screen with keyboard inset', (
@@ -107,6 +124,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
+    backend.addAccount(
+      email: 'parent@example.test',
+      password: 'long-password',
+      fullName: 'Demo Parent',
+    );
 
     await start(tester);
     await tapText(tester, 'I already have an account');
@@ -121,8 +143,47 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    expect(find.text('Hi parent'), findsOneWidget);
+    expect(find.text('Hi Demo Parent'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A wrong sign-up code shows the backend message', (tester) async {
+    await start(tester);
+    await tapText(tester, 'Get started');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Demo Parent');
+    await tester.enterText(fields.at(1), 'parent@example.test');
+    await tester.enterText(fields.at(2), 'long-password');
+    await tester.enterText(fields.at(3), 'long-password');
+    await tapText(tester, 'I agree to the Terms and Privacy Policy');
+    await tapText(tester, 'Create account');
+
+    await tester.enterText(find.byType(TextField), '111111');
+    await tester.pump();
+    await tapText(tester, 'Verify & continue');
+    expect(find.text('Wrong code. You have 4 attempts left.'), findsOneWidget);
+    expect(find.text('Check your email'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 60));
+    await tapText(tester, 'Resend code');
+    expect(backend.codesSentTo, ['parent@example.test', 'parent@example.test']);
+  });
+
+  testWidgets('Sign-in shows the backend error message', (tester) async {
+    backend.addAccount(
+      email: 'parent@example.test',
+      password: 'long-password',
+      fullName: 'Demo Parent',
+    );
+    await start(tester);
+    await tapText(tester, 'I already have an account');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'parent@example.test');
+    await tester.enterText(fields.at(1), 'wrong-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password'), findsOneWidget);
+    expect(demoAuth.hasSession, isFalse);
   });
 
   testWidgets(
@@ -134,9 +195,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'parent@example.test');
       await tapText(tester, 'Send reset code');
       expect(find.text('Check your email'), findsOneWidget);
-      final countdown = find.widgetWithText(TextButton, 'Resend code in 30s');
+      final countdown = find.widgetWithText(TextButton, 'Resend code in 60s');
       expect(tester.widget<TextButton>(countdown).onPressed, isNull);
-      await tester.pump(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 60));
       await tapText(tester, 'Resend code');
       expect(countdown, findsOneWidget);
       await tester.enterText(find.byType(TextField), '845205');

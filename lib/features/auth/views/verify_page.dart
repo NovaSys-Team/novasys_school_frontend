@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../controllers/verification_controller.dart';
 import '../models/email_verification.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/busy_label.dart';
 
 class VerifyPage extends StatefulWidget {
   const VerifyPage({super.key, required this.details});
@@ -32,6 +33,24 @@ class _VerifyPageState extends State<VerifyPage> {
     _focus.dispose();
     _input.dispose();
     super.dispose();
+  }
+
+  Future<void> _verify() => _show(_controller.verify());
+
+  Future<void> _resend() {
+    _input.clear();
+    _controller.updateCode('');
+    _focus.requestFocus();
+    return _show(_controller.resend());
+  }
+
+  /// Shows the backend's error message, if any, in a SnackBar.
+  Future<void> _show(Future<String?> action) async {
+    final error = await action;
+    if (!mounted || error == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error)));
   }
 
   @override
@@ -109,7 +128,7 @@ class _VerifyPageState extends State<VerifyPage> {
                           focusedBorder: InputBorder.none,
                         ),
                         onChanged: _controller.updateCode,
-                        onSubmitted: (_) => _controller.verify(),
+                        onSubmitted: (_) => _verify(),
                       ),
                     ),
                   ],
@@ -118,27 +137,35 @@ class _VerifyPageState extends State<VerifyPage> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _controller.canVerify ? _controller.verify : null,
-              child: const Text('Verify & continue'),
-            ),
-            TextButton(
-              onPressed: seconds > 0
-                  ? null
-                  : () {
-                      _input.clear();
-                      _controller.updateCode('');
-                      _controller.resend();
-                      _focus.requestFocus();
-                    },
-              child: Text(
-                seconds > 0 ? 'Resend code in ${seconds}s' : 'Resend code',
+              onPressed: _controller.canVerify ? _verify : null,
+              child: BusyLabel(
+                busy: _controller.verifying,
+                label: 'Verify & continue',
+                busyLabel: 'Verifying…',
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'UI preview. Enter six digits to continue.',
-              style: TextStyle(color: authMuted),
+            TextButton(
+              onPressed:
+                  seconds > 0 || _controller.verifying || _controller.resending
+                  ? null
+                  : _resend,
+              child: BusyLabel(
+                busy: _controller.resending,
+                label: seconds > 0
+                    ? 'Resend code in ${seconds}s'
+                    : 'Resend code',
+                busyLabel: 'Sending code…',
+              ),
             ),
+            // Password recovery has no backend yet, so it is still a preview.
+            if (widget.details.purpose ==
+                EmailVerificationPurpose.passwordRecovery) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'UI preview. Enter six digits to continue.',
+                style: TextStyle(color: authMuted),
+              ),
+            ],
           ],
         );
       },

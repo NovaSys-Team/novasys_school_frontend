@@ -9,6 +9,8 @@ import 'package:novasys_school_frontend/features/parent/models/attendance.dart';
 import 'package:novasys_school_frontend/features/parent/models/driver_search.dart';
 import 'package:novasys_school_frontend/features/parent/views/absence_recorded_page.dart';
 
+import 'support/fake_auth_api.dart';
+
 Future<SeatRequest> openAbsenceForm(
   WidgetTester tester,
   Size viewport, {
@@ -45,7 +47,9 @@ Future<SeatRequest> openAbsenceForm(
   expect(await pending, isNull);
   final assignment = parentDriverSearch.requestFor(driver, parent)!;
   expect(parentDriverSearch.simulateAcceptance(assignment), isNull);
-  demoAuth.signIn(appRouter, parent);
+  demoAuth.api = FakeAuthApi()
+    ..addAccount(email: parent, password: 'made-up-pass-1', fullName: 'Parent');
+  await demoAuth.signIn(appRouter, parent, 'made-up-pass-1');
   await tester.pumpAndSettle();
   await tester.tap(find.text('Mark absent'));
   await tester.pumpAndSettle();
