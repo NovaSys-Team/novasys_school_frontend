@@ -125,7 +125,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.googleCalls.last, (idToken: _googleToken, role: 'DRIVER'));
-    expect(find.text('Driver integration unavailable'), findsOneWidget);
+    // A new driver starts at verification; the backend decides the status.
+    expect(
+      appRouter.routerDelegate.currentConfiguration.last.matchedLocation,
+      AppRoutes.driverVerifyDocuments,
+    );
     expect(demoAuth.hasSession, isTrue);
   });
 

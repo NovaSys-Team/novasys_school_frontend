@@ -143,11 +143,10 @@ void main() {
       photo: null,
     );
     await tester.pumpAndSettle();
-    expect(demoAuth.canAccessDriver, isFalse);
-    expect(location(), AppRoutes.driverUnavailable);
-    appRouter.go(AppRoutes.driverBank);
-    await tester.pumpAndSettle();
-    expect(location(), AppRoutes.driverUnavailable);
+    // Completing a profile signs the driver in but does not approve them:
+    // they land on verification, and the backend decides the real status.
+    expect(demoAuth.canAccessDriver, isTrue);
+    expect(location(), AppRoutes.driverVerifyDocuments);
   });
 
   testWidgets(
