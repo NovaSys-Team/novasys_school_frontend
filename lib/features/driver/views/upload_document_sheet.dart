@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../controllers/verification_controller.dart';
 import '../models/verification.dart';
@@ -15,8 +16,41 @@ class UploadDocumentSheet extends StatelessWidget {
   static const _teal = Color(0xFF0A7C70);
   static const _greenSoft = Color(0xFFE5F6EC);
 
-  void _handleUpload(BuildContext context) {
-    verificationController.markDone(doc.id);
+  Future<void> _pickAndUpload(BuildContext context, ImageSource source) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 2000,
+      );
+    } catch (_) {
+      file = null;
+    }
+    if (file == null) {
+      navigator.pop();
+      return;
+    }
+    navigator.pop();
+    final ok = await verificationController.uploadDocument(doc.id, file);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '${doc.name} uploaded.'
+              : verificationController.error ?? 'Upload failed.',
+        ),
+      ),
+    );
+  }
+
+  void _pdfComingSoon(BuildContext context) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('PDF uploads coming soon.')));
     Navigator.pop(context);
   }
 
@@ -92,7 +126,7 @@ class UploadDocumentSheet extends StatelessWidget {
             icon: Icons.photo_camera_outlined,
             title: 'Take a photo',
             subtitle: 'Camera opens with document frame guide',
-            onTap: () => _handleUpload(context),
+            onTap: () => _pickAndUpload(context, ImageSource.camera),
           ),
           const SizedBox(height: 14),
           _UploadOption(
@@ -101,7 +135,7 @@ class UploadDocumentSheet extends StatelessWidget {
             icon: Icons.image_outlined,
             title: 'Choose from gallery',
             subtitle: 'JPG or PNG, up to 10 MB each',
-            onTap: () => _handleUpload(context),
+            onTap: () => _pickAndUpload(context, ImageSource.gallery),
           ),
           const SizedBox(height: 14),
           _UploadOption(
@@ -110,7 +144,7 @@ class UploadDocumentSheet extends StatelessWidget {
             icon: Icons.description_outlined,
             title: 'Choose a PDF file',
             subtitle: 'Up to 10 MB',
-            onTap: () => _handleUpload(context),
+            onTap: () => _pdfComingSoon(context),
           ),
           const SizedBox(height: 14),
           Container(

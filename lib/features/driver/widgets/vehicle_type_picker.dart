@@ -39,12 +39,13 @@ class VehicleTypePicker extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               onTap: () => onChanged(type),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 8,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  border: isSelected
-                      ? null
-                      : Border.all(color: _border),
+                  border: isSelected ? null : Border.all(color: _border),
                 ),
                 child: Center(
                   child: Text(

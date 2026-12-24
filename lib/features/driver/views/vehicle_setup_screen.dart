@@ -1,19 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../app/routes.dart';
+import '../../../core/api/api_config.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../widgets/dashed_border_painter.dart';
 import '../widgets/setup_form_card.dart';
 import '../widgets/setup_step_header.dart';
 
-class VehicleSetupScreen extends StatelessWidget {
+class VehicleSetupScreen extends StatefulWidget {
   const VehicleSetupScreen({super.key});
 
+  @override
+  State<VehicleSetupScreen> createState() => _VehicleSetupScreenState();
+}
+
+class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
+
+  final _picker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => profileSetup.fetchVehicle(),
+    );
+  }
+
+  Future<void> _pickVehiclePhoto(String label) async {
+    final file = await _picker.pickImage(source: ImageSource.gallery);
+    if (file == null) return;
+    final ok = await profileSetup.uploadVehiclePhoto(label, file);
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label photo uploaded')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -123,6 +151,8 @@ class VehicleSetupScreen extends StatelessWidget {
 
   Widget _photoSlot(String label) {
     final uploaded = profileSetup.hasVehiclePhoto(label);
+    final photoUrl = profileSetup.vehiclePhotoUrl(label);
+    final hasImage = uploaded && photoUrl != null && photoUrl.isNotEmpty;
     final slot = Container(
       decoration: uploaded
           ? BoxDecoration(
@@ -132,37 +162,44 @@ class VehicleSetupScreen extends StatelessWidget {
           : null,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(4),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: uploaded
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.check, size: 20, color: _teal),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _teal,
-                    ),
-                  ),
-                ],
-              )
-            : Text(
-                '+ $label',
-                style: const TextStyle(fontSize: 12, color: _muted),
+      child: hasImage
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                '${ApiConfig.baseUrl}$photoUrl',
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                errorBuilder: (_, _, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check, size: 20, color: _teal),
+                    Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _teal)),
+                  ],
+                ),
               ),
-      ),
+            )
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: uploaded
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check, size: 20, color: _teal),
+                        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _teal)),
+                      ],
+                    )
+                  : Text('+ $label', style: const TextStyle(fontSize: 12, color: _muted)),
+            ),
     );
     return Semantics(
       button: true,
       label: '$label photo, ${uploaded ? 'added' : 'not added'}',
       excludeSemantics: true,
-      onTap: () => profileSetup.toggleVehiclePhoto(label),
+      onTap: () => _pickVehiclePhoto(label),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => profileSetup.toggleVehiclePhoto(label),
+        onTap: () => _pickVehiclePhoto(label),
         child: AspectRatio(
           aspectRatio: 1,
           child: uploaded

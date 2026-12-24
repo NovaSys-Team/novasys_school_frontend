@@ -26,9 +26,39 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
   static String _format(int amount) => amount == 0 ? '' : driverNumber(amount);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await profileSetup.fetchPricing();
+      if (!mounted) return;
+      final price = profileSetup.pricing.pricePerKm;
+      if (price > 0 && _price.text.isEmpty) {
+        _price.text = _format(price);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _price.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveAndNext() async {
+    final price = profileSetup.pricing.pricePerKm;
+    final ok = await profileSetup.savePricing(price);
+    if (!mounted) return;
+    if (ok) {
+      context.push(AppRoutes.driverSchoolsSetup);
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(profileSetup.error ?? 'Could not save your price.'),
+          ),
+        );
+    }
   }
 
   void _back() {
@@ -48,9 +78,7 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
         currentStep: 1,
         title: 'Your price',
         onBack: _back,
-        onNext: price > 0
-            ? () => context.push(AppRoutes.driverSchoolsSetup)
-            : null,
+        onNext: price > 0 && !profileSetup.busy ? _saveAndNext : null,
         onFinishLater: () {
           if (context.canPop()) context.pop();
         },

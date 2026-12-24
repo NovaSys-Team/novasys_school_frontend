@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
 import '../controllers/verification_controller.dart';
+import '../models/verification.dart';
 import '../widgets/top_user_bar.dart';
 import '../widgets/hero_banner.dart';
 import '../widgets/vehicle_type_picker.dart';
@@ -10,14 +11,40 @@ import '../widgets/seat_capacity_row.dart';
 import '../widgets/document_row.dart';
 import 'upload_document_sheet.dart';
 
-class VerifyDocumentsScreen extends StatelessWidget {
+class VerifyDocumentsScreen extends StatefulWidget {
   const VerifyDocumentsScreen({super.key});
 
+  @override
+  State<VerifyDocumentsScreen> createState() => _VerifyDocumentsScreenState();
+}
+
+class _VerifyDocumentsScreenState extends State<VerifyDocumentsScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
   static const _mutedBg = Color(0xFFE7EDEC);
+
+  @override
+  void initState() {
+    super.initState();
+    // Load any already-saved document statuses from the backend, and move
+    // the driver to the right stage if they are past D01 already.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await verificationController.fetchStatus();
+      if (!mounted) return;
+      switch (verificationController.status) {
+        case VerificationStatus.approved:
+          context.go(AppRoutes.driverVerifyApproved);
+        case VerificationStatus.underReview:
+          context.go(AppRoutes.driverVerifyReview);
+        case VerificationStatus.rejected:
+          context.go(AppRoutes.driverVerifyRejected);
+        case VerificationStatus.draft:
+          break;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -43,7 +70,11 @@ class VerifyDocumentsScreen extends StatelessWidget {
           const SizedBox(height: 18),
           const Text(
             'Vehicle type',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
           ),
           const SizedBox(height: 10),
           VehicleTypePicker(
@@ -60,7 +91,11 @@ class VerifyDocumentsScreen extends StatelessWidget {
             children: [
               const Text(
                 'Required documents',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
               ),
               const Spacer(),
               Text(
@@ -85,48 +120,35 @@ class VerifyDocumentsScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (!ctrl.allDone) ...[
-            const SizedBox(height: 2),
-            GestureDetector(
-              onTap: () {
-                for (final doc in ctrl.docs) {
-                  ctrl.markDone(doc.id);
-                }
-              },
-              child: Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _teal),
-                ),
-                child: const Center(
-                  child: Text(
-                    'Demo: Upload all documents',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _teal,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 10),
           const Center(
             child: Text(
               'Trips, requests and earnings unlock after admin approval.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _muted),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: _muted,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
           const SizedBox(height: 16),
           GestureDetector(
-            onTap: ctrl.allDone
-                ? () {
-                    ctrl.submit();
-                    context.go(AppRoutes.driverVerifyReview);
+            onTap: ctrl.allDone && !ctrl.loading
+                ? () async {
+                    final ok = await ctrl.submit();
+                    if (!context.mounted) return;
+                    if (ok) {
+                      context.go(AppRoutes.driverVerifyReview);
+                    } else {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(ctrl.error ?? 'Submission failed.'),
+                          ),
+                        );
+                    }
                   }
                 : null,
             child: Container(

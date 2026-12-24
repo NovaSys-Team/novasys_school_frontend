@@ -7,14 +7,29 @@ import '../models/profile_setup.dart';
 import '../widgets/dashed_border_painter.dart';
 import '../widgets/setup_page.dart';
 
-class SchoolsRouteSetupScreen extends StatelessWidget {
+class SchoolsRouteSetupScreen extends StatefulWidget {
   const SchoolsRouteSetupScreen({super.key});
 
+  @override
+  State<SchoolsRouteSetupScreen> createState() =>
+      _SchoolsRouteSetupScreenState();
+}
+
+class _SchoolsRouteSetupScreenState extends State<SchoolsRouteSetupScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
   static const _pin = Color(0xFF0B3B3A);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      profileSetup.fetchSchools();
+      profileSetup.fetchAreas();
+    });
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -32,9 +47,7 @@ class SchoolsRouteSetupScreen extends StatelessWidget {
             context.go(AppRoutes.driverPricingSetup);
           }
         },
-        onNext: ready
-            ? () => context.push(AppRoutes.driverHomePoint)
-            : null,
+        onNext: ready ? () => context.push(AppRoutes.driverHomePoint) : null,
         onFinishLater: () {
           if (context.canPop()) context.pop();
         },
@@ -172,7 +185,17 @@ class SchoolsRouteSetupScreen extends StatelessWidget {
   // Demo pickers until real school and area search exists.
   Future<void> _addSchool(BuildContext context) async {
     const options = [
-      ...RouteSetup.demoSchools,
+      SchoolEntry(
+        name: 'Visakha Vidyalaya',
+        arriveAt: '07:25',
+        leaveAt: '13:40',
+      ),
+      SchoolEntry(name: 'Royal College', arriveAt: '07:35', leaveAt: '13:30'),
+      SchoolEntry(
+        name: 'St. Bridget’s Convent',
+        arriveAt: '07:20',
+        leaveAt: '13:45',
+      ),
       SchoolEntry(name: 'Ananda College', arriveAt: '07:15', leaveAt: '13:35'),
       SchoolEntry(name: 'Devi Balika', arriveAt: '07:30', leaveAt: '13:30'),
     ];

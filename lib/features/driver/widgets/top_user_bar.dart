@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../auth/controllers/demo_auth_controller.dart';
+import '../../../app/routes.dart';
 
 class TopUserBar extends StatelessWidget {
   const TopUserBar({super.key});
@@ -11,31 +15,43 @@ class TopUserBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const CircleAvatar(
-        radius: 22,
-        backgroundColor: _avatarBg,
-      ),
+      const CircleAvatar(radius: 22, backgroundColor: _avatarBg),
       const SizedBox(width: 12),
-      const Expanded(
+      Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Signed in with Google',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: _muted),
+            const Text(
+              'Signed in',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: _muted,
+              ),
             ),
             Text(
-              'Ruwan Jayasinghe',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink),
+              demoAuth.name.isNotEmpty ? demoAuth.name : 'Driver',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
             ),
           ],
         ),
       ),
       TextButton(
-        onPressed: () => debugPrint('Sign out tapped'),
+        onPressed: () {
+          demoAuth.signOut();
+          context.go(AppRoutes.welcome);
+        },
         child: const Text(
           'Sign out',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _teal),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: _teal,
+          ),
         ),
       ),
     ],

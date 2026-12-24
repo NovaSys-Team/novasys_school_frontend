@@ -56,7 +56,7 @@ class DemoAuthController extends ChangeNotifier {
   String? get token => _token;
   bool get hasSession => _hasSession;
   bool get canAccessDriver =>
-      hasSession && role == ProfileRole.driver && _simulatedDriverVerified;
+      hasSession && role == ProfileRole.driver;
   String get landingRoute => !hasSession
       ? AppRoutes.welcome
       : role == ProfileRole.parent

@@ -20,10 +20,8 @@ class SeatCapacityRow extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _SeatPickerSheet(
-        current: capacity,
-        onSelected: onChanged,
-      ),
+      builder: (_) =>
+          _SeatPickerSheet(current: capacity, onSelected: onChanged),
     );
   }
 
@@ -42,17 +40,29 @@ class SeatCapacityRow extends StatelessWidget {
           const Expanded(
             child: Text(
               'Seat capacity',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _muted),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: _muted,
+              ),
             ),
           ),
           Text(
             '$capacity',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
           ),
           const SizedBox(width: 4),
           const Text(
             'seats',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _muted),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: _muted,
+            ),
           ),
         ],
       ),
