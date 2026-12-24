@@ -77,13 +77,14 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                     // Profile photo card
                     GestureDetector(
                       onTap: () async {
+                        final messenger = ScaffoldMessenger.of(context);
                         final file = await ImagePicker().pickImage(
                           source: ImageSource.gallery,
                         );
                         if (file == null) return;
                         final ok = await profileSetup.uploadProfilePhoto(file);
                         if (ok && mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          messenger.showSnackBar(
                             const SnackBar(content: Text('Photo uploaded')),
                           );
                         }

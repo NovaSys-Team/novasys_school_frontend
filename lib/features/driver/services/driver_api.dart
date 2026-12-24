@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_config.dart';
@@ -51,19 +49,16 @@ class DriverApi {
   }
 
   /// POST /api/driver/verification/documents/{type}.
-  /// [type] must be one of 'LICENCE', 'NIC', 'POLICE_CLEARANCE', 'CR_BOOK',
-  /// 'VEHICLE_PHOTO'.
+  /// [type] must be one of 'LICENCE', 'NIC', 'POLICE_CLEARANCE',
+  /// 'VEHICLE_REGISTRATION', 'VEHICLE_PHOTO'.
   Future<void> uploadVerificationDocument({
     required String token,
     required String type,
-    required String filePath,
-    String? filename,
+    required List<int> bytes,
+    required String filename,
   }) async {
     final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        filePath,
-        filename: filename ?? _basename(filePath),
-      ),
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
     });
     await _send(
       () => _dio.post<Object?>(
@@ -400,13 +395,6 @@ class DriverApi {
       if (message.isNotEmpty) return message;
     }
     return null;
-  }
-
-  static String _basename(String path) {
-    final slash = path.lastIndexOf(Platform.pathSeparator);
-    final alt = path.lastIndexOf('/');
-    final i = slash > alt ? slash : alt;
-    return i < 0 ? path : path.substring(i + 1);
   }
 }
 

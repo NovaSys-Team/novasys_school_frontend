@@ -43,7 +43,7 @@ class VerificationController extends ChangeNotifier {
       id: 'cr',
       name: 'Vehicle registration (CR)',
       meta: 'Book or e-copy',
-      apiType: 'CR_BOOK',
+      apiType: 'VEHICLE_REGISTRATION',
     ),
     const RequiredDocument(
       id: 'vphoto',
@@ -115,10 +115,11 @@ class VerificationController extends ChangeNotifier {
       return false;
     }
     return _run(() async {
+      final bytes = await file.readAsBytes();
       await _api.uploadVerificationDocument(
         token: token,
         type: doc.apiType,
-        filePath: file.path,
+        bytes: bytes,
         filename: file.name,
       );
       // Mark the doc done locally so the screen updates straight away.

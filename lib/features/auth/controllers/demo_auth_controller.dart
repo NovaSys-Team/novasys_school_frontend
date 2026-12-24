@@ -41,7 +41,6 @@ class DemoAuthController extends ChangeNotifier {
   ProfileRole? role;
   Uint8List? photo;
   bool _hasSession = false;
-  bool _simulatedDriverVerified = false;
   String? _token;
 
   /// The password typed on the sign-up screen, kept only until
@@ -73,7 +72,6 @@ class DemoAuthController extends ChangeNotifier {
     photo = null;
     role = selectedRole;
     _hasSession = true;
-    _simulatedDriverVerified = selectedRole == ProfileRole.driver;
     notifyListeners();
     router.go(landingRoute);
   }
@@ -245,7 +243,6 @@ class DemoAuthController extends ChangeNotifier {
     mobile = phone;
     role = isParent ? ProfileRole.parent : ProfileRole.driver;
     _hasSession = true;
-    _simulatedDriverVerified = false;
     notifyListeners();
   }
 
@@ -458,7 +455,6 @@ class DemoAuthController extends ChangeNotifier {
   /// also deletes the saved token.
   void reset() {
     _hasSession = false;
-    _simulatedDriverVerified = false;
     _token = null;
     _pendingPassword = null;
     _pendingGoogleIdToken = null;
