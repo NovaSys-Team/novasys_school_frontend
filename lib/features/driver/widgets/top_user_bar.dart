@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../auth/controllers/demo_auth_controller.dart';
+import '../../../app/routes.dart';
 
 class TopUserBar extends StatelessWidget {
   const TopUserBar({super.key});
@@ -13,12 +17,12 @@ class TopUserBar extends StatelessWidget {
     children: [
       const CircleAvatar(radius: 22, backgroundColor: _avatarBg),
       const SizedBox(width: 12),
-      const Expanded(
+      Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Signed in with Google',
+            const Text(
+              'Signed in',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
@@ -26,8 +30,8 @@ class TopUserBar extends StatelessWidget {
               ),
             ),
             Text(
-              'Ruwan Jayasinghe',
-              style: TextStyle(
+              demoAuth.name.isNotEmpty ? demoAuth.name : 'Driver',
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: _ink,
@@ -37,7 +41,10 @@ class TopUserBar extends StatelessWidget {
         ),
       ),
       TextButton(
-        onPressed: () => debugPrint('Sign out tapped'),
+        onPressed: () {
+          demoAuth.signOut();
+          context.go(AppRoutes.welcome);
+        },
         child: const Text(
           'Sign out',
           style: TextStyle(

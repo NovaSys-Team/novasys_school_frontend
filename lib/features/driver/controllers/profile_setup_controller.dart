@@ -48,7 +48,9 @@ class ProfileSetupController extends ChangeNotifier {
 
   static const vehiclePhotoLabels = ['Front', 'Side', 'Inside', 'Plate'];
   final Set<String> _vehiclePhotos = {};
+  final Map<String, String> _vehiclePhotoUrls = {};
   bool hasVehiclePhoto(String label) => _vehiclePhotos.contains(label);
+  String? vehiclePhotoUrl(String label) => _vehiclePhotoUrls[label];
 
   void toggleVehiclePhoto(String label) {
     if (!_vehiclePhotos.remove(label)) _vehiclePhotos.add(label);
@@ -128,9 +130,10 @@ class ProfileSetupController extends ChangeNotifier {
   Future<bool> uploadProfilePhoto(XFile file) async => _write(() async {
     final token = _tokenOrSignIn();
     if (token == null) return;
+    final bytes = await file.readAsBytes();
     final url = await _api.uploadProfilePhoto(
       token: token,
-      filePath: file.path,
+      bytes: bytes,
       filename: file.name,
     );
     profile = profile.copyWith(photoUrl: url);
@@ -149,9 +152,13 @@ class ProfileSetupController extends ChangeNotifier {
         vehicle = _vehicleFromApi(data);
         airConditioned = vehicle.acAvailable;
         femaleAttendant = vehicle.femaleAttendant;
-        _vehiclePhotos
-          ..clear()
-          ..addAll(data.photos.map(_labelFromApi));
+        _vehiclePhotos.clear();
+        _vehiclePhotoUrls.clear();
+        for (final p in data.photos) {
+          final label = _labelFromApi(p);
+          _vehiclePhotos.add(label);
+          if (p.storedPath.isNotEmpty) _vehiclePhotoUrls[label] = p.storedPath;
+        }
       }
     } on DriverApiException catch (e) {
       error = e.message;
@@ -179,10 +186,11 @@ class ProfileSetupController extends ChangeNotifier {
       _write(() async {
         final token = _tokenOrSignIn();
         if (token == null) return;
+        final bytes = await file.readAsBytes();
         await _api.uploadVehiclePhoto(
           token: token,
           label: label.toUpperCase(),
-          filePath: file.path,
+          bytes: bytes,
           filename: file.name,
         );
         _vehiclePhotos.add(label);

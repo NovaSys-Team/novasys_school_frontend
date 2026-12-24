@@ -127,23 +127,21 @@ class DriverApi {
   /// POST /api/driver/profile/photo. Returns the stored photo URL.
   Future<String> uploadProfilePhoto({
     required String token,
-    required String filePath,
-    String? filename,
+    required List<int> bytes,
+    required String filename,
   }) async {
     final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        filePath,
-        filename: filename ?? _basename(filePath),
-      ),
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
     });
-    final data = await _send(
+    final reply = await _reply(
       () => _dio.post<Object?>(
         '/api/driver/profile/photo',
         data: form,
         options: _authMultipart(token),
       ),
     );
-    return data['photoUrl'] as String? ?? '';
+    final d = reply['data'];
+    return d is String ? d : '';
   }
 
   // ────────────────────────── Vehicle ───────────────────────────────
@@ -182,14 +180,11 @@ class DriverApi {
   Future<void> uploadVehiclePhoto({
     required String token,
     required String label,
-    required String filePath,
-    String? filename,
+    required List<int> bytes,
+    required String filename,
   }) async {
     final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        filePath,
-        filename: filename ?? _basename(filePath),
-      ),
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
     });
     await _send(
       () => _dio.post<Object?>(

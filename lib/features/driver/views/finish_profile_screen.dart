@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../app/routes.dart';
+import '../../../core/api/api_config.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../widgets/setup_step_header.dart';
 import '../widgets/setup_form_card.dart';
@@ -73,64 +75,94 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                     const SizedBox(height: 24),
 
                     // Profile photo card
-                    SetupFormCard(
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFCFE8E4),
-                              borderRadius: BorderRadius.circular(32),
+                    GestureDetector(
+                      onTap: () async {
+                        final file = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                        );
+                        if (file == null) return;
+                        final ok = await profileSetup.uploadProfilePhoto(file);
+                        if (ok && mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Photo uploaded')),
+                          );
+                        }
+                      },
+                      child: SetupFormCard(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFCFE8E4),
+                                borderRadius: BorderRadius.circular(32),
+                              ),
+                              child: p.photoUrl != null && p.photoUrl!.isNotEmpty
+                                  ? ClipOval(
+                                      child: Image.network(
+                                        '${ApiConfig.baseUrl}${p.photoUrl}',
+                                        width: 64,
+                                        height: 64,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => const Icon(
+                                          Icons.person,
+                                          size: 32,
+                                          color: Color(0xFF0A7C70),
+                                        ),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.person,
+                                      size: 32,
+                                      color: Color(0xFF0A7C70),
+                                    ),
                             ),
-                            child: const Icon(
-                              Icons.person,
-                              size: 32,
-                              color: Color(0xFF0A7C70),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  p.fullName,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F2A29),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    p.fullName,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F2A29),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Upload a photo',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF0A7C70),
-                                    fontWeight: FontWeight.w500,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    p.photoUrl != null && p.photoUrl!.isNotEmpty
+                                        ? 'Change photo'
+                                        : 'Upload a photo',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF0A7C70),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF4F8F7),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color(0xFFDCE5E3),
+                                ],
                               ),
                             ),
-                            child: const Icon(
-                              Icons.camera_alt_outlined,
-                              size: 18,
-                              color: Color(0xFF5E6F6D),
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF4F8F7),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: const Color(0xFFDCE5E3),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 18,
+                                color: Color(0xFF5E6F6D),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
