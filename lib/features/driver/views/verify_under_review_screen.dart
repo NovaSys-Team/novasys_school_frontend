@@ -3,17 +3,48 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
 import '../controllers/verification_controller.dart';
+import '../models/verification.dart';
 import '../widgets/top_user_bar.dart';
 import '../widgets/document_row.dart';
 
-class VerifyUnderReviewScreen extends StatelessWidget {
+class VerifyUnderReviewScreen extends StatefulWidget {
   const VerifyUnderReviewScreen({super.key});
 
+  @override
+  State<VerifyUnderReviewScreen> createState() =>
+      _VerifyUnderReviewScreenState();
+}
+
+class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _tealDark = Color(0xFF0B3B3A);
   static const _green = Color(0xFF157A40);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshAndRoute(context),
+    );
+  }
+
+  /// Pulls the latest status from the backend; if the driver has now been
+  /// approved or rejected, moves them to the right screen.
+  Future<void> _refreshAndRoute(BuildContext context) async {
+    await verificationController.fetchStatus();
+    if (!context.mounted) return;
+    switch (verificationController.status) {
+      case VerificationStatus.approved:
+        context.go(AppRoutes.driverVerifyApproved);
+      case VerificationStatus.rejected:
+        context.go(AppRoutes.driverVerifyRejected);
+      case VerificationStatus.underReview:
+      case VerificationStatus.draft:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -98,7 +129,10 @@ class VerifyUnderReviewScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            _statColumn('QUEUE', '#${verificationController.queuePosition} of ${verificationController.queueTotal}'),
+            _statColumn(
+              'QUEUE',
+              '#${verificationController.queuePosition} of ${verificationController.queueTotal}',
+            ),
             const SizedBox(width: 24),
             _statColumn('AVG REVIEW', '~4 hours'),
             const SizedBox(width: 24),
@@ -145,14 +179,24 @@ class VerifyUnderReviewScreen extends StatelessWidget {
       children: [
         const Text(
           'What happens next',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
         ),
         const SizedBox(height: 14),
-        _stepRow('1', 'Admin opens your documents, usually within 1 working day.'),
+        _stepRow(
+          '1',
+          'Admin opens your documents, usually within 1 working day.',
+        ),
         const SizedBox(height: 12),
         _stepRow('2', 'You get a push notification with the decision.'),
         const SizedBox(height: 12),
-        _stepRow('3', 'If approved, you can set up vehicle and start taking students.'),
+        _stepRow(
+          '3',
+          'If approved, you can set up vehicle and start taking students.',
+        ),
       ],
     ),
   );
@@ -196,7 +240,7 @@ class VerifyUnderReviewScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Demo actions',
+          'Waiting for the admin',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -204,60 +248,32 @@ class VerifyUnderReviewScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  verificationController.simulateApproval();
-                  context.go(AppRoutes.driverVerifyApproved);
-                },
-                child: Container(
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF157A40),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'Approve',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: ElevatedButton.icon(
+            onPressed: verificationController.loading
+                ? null
+                : () => _refreshAndRoute(context),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: Text(
+              verificationController.loading
+                  ? 'Checking…'
+                  : 'Check status again',
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _tealDark,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  verificationController.simulateRejection();
-                  context.go(AppRoutes.driverVerifyRejected);
-                },
-                child: Container(
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2534B),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'Reject',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     ),

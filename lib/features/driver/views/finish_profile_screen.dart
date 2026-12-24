@@ -6,8 +6,21 @@ import '../controllers/profile_setup_controller.dart';
 import '../widgets/setup_step_header.dart';
 import '../widgets/setup_form_card.dart';
 
-class FinishProfileScreen extends StatelessWidget {
+class FinishProfileScreen extends StatefulWidget {
   const FinishProfileScreen({super.key});
+
+  @override
+  State<FinishProfileScreen> createState() => _FinishProfileScreenState();
+}
+
+class _FinishProfileScreenState extends State<FinishProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => profileSetup.fetchProfile(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -107,7 +120,9 @@ class FinishProfileScreen extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: const Color(0xFFF4F8F7),
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0xFFDCE5E3)),
+                              border: Border.all(
+                                color: const Color(0xFFDCE5E3),
+                              ),
                             ),
                             child: const Icon(
                               Icons.camera_alt_outlined,
@@ -133,7 +148,10 @@ class FinishProfileScreen extends StatelessWidget {
                               color: Color(0xFF0F2A29),
                             ),
                           ),
-                          SetupFormField(label: 'First name', value: p.firstName),
+                          SetupFormField(
+                            label: 'First name',
+                            value: p.firstName,
+                          ),
                           SetupFormField(label: 'Last name', value: p.lastName),
                           SetupFormField(
                             label: 'Phone number',
@@ -146,7 +164,10 @@ class FinishProfileScreen extends StatelessWidget {
                             icon: Icons.email_outlined,
                           ),
                           SetupFormField(label: 'NIC number', value: p.nic),
-                          SetupFormField(label: 'Licence number', value: p.licenseNo),
+                          SetupFormField(
+                            label: 'Licence number',
+                            value: p.licenseNo,
+                          ),
                           SetupFormField(
                             label: 'Address',
                             value: p.address,

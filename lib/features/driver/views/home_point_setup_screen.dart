@@ -161,16 +161,20 @@ class HomePointSetupScreen extends StatelessWidget {
     child: Text(text, style: style),
   );
 
-  void _finish(BuildContext context) {
-    profileSetup.completeSetup();
+  Future<void> _finish(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await profileSetup.completeSetup();
     debugPrint('Profile setup complete!');
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Setup complete! Driver home coming soon.'),
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Setup complete! Driver home coming soon.'
+              : profileSetup.error ?? 'Could not mark setup complete.',
         ),
-      );
+      ),
+    );
   }
 }
 

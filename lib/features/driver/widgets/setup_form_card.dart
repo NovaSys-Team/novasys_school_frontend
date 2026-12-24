@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 
 class SetupFormCard extends StatelessWidget {
-  const SetupFormCard({
-    super.key,
-    required this.child,
-  });
+  const SetupFormCard({super.key, required this.child});
 
   final Widget child;
 

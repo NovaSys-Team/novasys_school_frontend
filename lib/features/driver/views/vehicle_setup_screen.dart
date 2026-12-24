@@ -7,13 +7,26 @@ import '../widgets/dashed_border_painter.dart';
 import '../widgets/setup_form_card.dart';
 import '../widgets/setup_step_header.dart';
 
-class VehicleSetupScreen extends StatelessWidget {
+class VehicleSetupScreen extends StatefulWidget {
   const VehicleSetupScreen({super.key});
 
+  @override
+  State<VehicleSetupScreen> createState() => _VehicleSetupScreenState();
+}
+
+class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => profileSetup.fetchVehicle(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(

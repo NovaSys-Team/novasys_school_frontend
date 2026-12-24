@@ -2,10 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
+import '../controllers/verification_controller.dart';
 import '../widgets/top_user_bar.dart';
 
-class VerifyApprovedScreen extends StatelessWidget {
+class VerifyApprovedScreen extends StatefulWidget {
   const VerifyApprovedScreen({super.key});
+
+  @override
+  State<VerifyApprovedScreen> createState() => _VerifyApprovedScreenState();
+}
+
+class _VerifyApprovedScreenState extends State<VerifyApprovedScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => verificationController.fetchStatus(),
+    );
+  }
 
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
@@ -89,7 +103,11 @@ class VerifyApprovedScreen extends StatelessWidget {
       children: [
         Text(
           'Next: finish your account',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
         ),
         SizedBox(height: 4),
         Text(
@@ -111,7 +129,11 @@ class VerifyApprovedScreen extends StatelessWidget {
       children: [
         const Text(
           'Trips, requests and earnings unlock after admin approval.',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _muted),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: _muted,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
@@ -127,7 +149,10 @@ class VerifyApprovedScreen extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             child: const Text('Complete account'),
           ),

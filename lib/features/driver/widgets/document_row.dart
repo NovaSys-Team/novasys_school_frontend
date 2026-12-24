@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/verification.dart';
 
 class DocumentRow extends StatelessWidget {
-  const DocumentRow({
-    super.key,
-    required this.doc,
-    this.onUpload,
-  });
+  const DocumentRow({super.key, required this.doc, this.onUpload});
 
   final RequiredDocument doc;
   final VoidCallback? onUpload;
@@ -65,7 +61,10 @@ class DocumentRow extends StatelessWidget {
                   if (doc.isNew) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 3,
+                        horizontal: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: _coral,
                         borderRadius: BorderRadius.circular(6),

@@ -1,16 +1,21 @@
+/// Driver personal and bank details, loaded from the backend.
+///
+/// Every field is nullable or empty by default — the backend fills them in,
+/// not the model. Use [copyWith] to update a single field without rewriting
+/// the whole object.
 class DriverProfile {
   const DriverProfile({
-    this.firstName = 'Ruwan',
-    this.lastName = 'Jayasinghe',
-    this.phone = '+94 77 123 4567',
-    this.email = 'ruwan@novasys.lk',
-    this.nic = '199012345678',
-    this.licenseNo = 'B1234567',
-    this.address = '42 Galle Road, Nugegoda',
-    this.bankName = 'Bank of Ceylon',
-    this.bankBranch = 'Nugegoda',
-    this.accountNumber = '****4417',
-    this.accountHolder = 'Ruwan Jayasinghe',
+    this.firstName = '',
+    this.lastName = '',
+    this.phone = '',
+    this.email = '',
+    this.nic = '',
+    this.licenseNo = '',
+    this.address = '',
+    this.bankName = '',
+    this.bankBranch = '',
+    this.accountNumber = '',
+    this.accountHolder = '',
     this.photoUrl,
   });
 
@@ -27,19 +32,47 @@ class DriverProfile {
   final String accountHolder;
   final String? photoUrl;
 
-  String get fullName => '$firstName $lastName';
+  String get fullName => '$firstName $lastName'.trim();
+
+  DriverProfile copyWith({
+    String? firstName,
+    String? lastName,
+    String? phone,
+    String? email,
+    String? nic,
+    String? licenseNo,
+    String? address,
+    String? bankName,
+    String? bankBranch,
+    String? accountNumber,
+    String? accountHolder,
+    String? photoUrl,
+  }) => DriverProfile(
+    firstName: firstName ?? this.firstName,
+    lastName: lastName ?? this.lastName,
+    phone: phone ?? this.phone,
+    email: email ?? this.email,
+    nic: nic ?? this.nic,
+    licenseNo: licenseNo ?? this.licenseNo,
+    address: address ?? this.address,
+    bankName: bankName ?? this.bankName,
+    bankBranch: bankBranch ?? this.bankBranch,
+    accountNumber: accountNumber ?? this.accountNumber,
+    accountHolder: accountHolder ?? this.accountHolder,
+    photoUrl: photoUrl ?? this.photoUrl,
+  );
 }
 
 class VehicleSetup {
   const VehicleSetup({
-    this.make = 'Toyota',
-    this.model = 'HiAce',
-    this.year = '2019',
-    this.plateNumber = 'WP PH-4521',
-    this.color = 'White',
-    this.seatCapacity = 14,
-    this.acAvailable = true,
-    this.femaleAttendant = true,
+    this.make = '',
+    this.model = '',
+    this.year = '',
+    this.plateNumber = '',
+    this.color = '',
+    this.seatCapacity = 0,
+    this.acAvailable = false,
+    this.femaleAttendant = false,
   });
 
   final String make;
@@ -50,22 +83,47 @@ class VehicleSetup {
   final int seatCapacity;
   final bool acAvailable;
   final bool femaleAttendant;
+
+  VehicleSetup copyWith({
+    String? make,
+    String? model,
+    String? year,
+    String? plateNumber,
+    String? color,
+    int? seatCapacity,
+    bool? acAvailable,
+    bool? femaleAttendant,
+  }) => VehicleSetup(
+    make: make ?? this.make,
+    model: model ?? this.model,
+    year: year ?? this.year,
+    plateNumber: plateNumber ?? this.plateNumber,
+    color: color ?? this.color,
+    seatCapacity: seatCapacity ?? this.seatCapacity,
+    acAvailable: acAvailable ?? this.acAvailable,
+    femaleAttendant: femaleAttendant ?? this.femaleAttendant,
+  );
 }
 
 class PricingSetup {
-  const PricingSetup({this.pricePerKm = 1200});
+  const PricingSetup({this.pricePerKm = 0});
 
-  /// Monthly fee in LKR for each km from home to school.
+  /// Monthly fee in LKR for each km from home to school. Zero means
+  /// "nothing saved yet".
   final int pricePerKm;
 }
 
 class SchoolEntry {
   const SchoolEntry({
+    this.id,
     required this.name,
     required this.arriveAt,
     required this.leaveAt,
   });
 
+  /// Primary key from the backend. `null` for an entry built from a picker
+  /// before the server has assigned one.
+  final int? id;
   final String name;
   final String arriveAt;
   final String leaveAt;
@@ -73,20 +131,10 @@ class SchoolEntry {
 
 class RouteSetup {
   const RouteSetup({
-    this.schools = demoSchools,
-    this.areas = const ['Rajagiriya', 'Nawala', 'Kotte'],
-    this.startPoint = 'Nugegoda',
+    this.schools = const [],
+    this.areas = const [],
+    this.startPoint = '',
   });
-
-  static const demoSchools = [
-    SchoolEntry(name: 'Visakha Vidyalaya', arriveAt: '07:25', leaveAt: '13:40'),
-    SchoolEntry(name: 'Royal College', arriveAt: '07:35', leaveAt: '13:30'),
-    SchoolEntry(
-      name: 'St. Bridget’s Convent',
-      arriveAt: '07:20',
-      leaveAt: '13:45',
-    ),
-  ];
 
   final List<SchoolEntry> schools;
   final List<String> areas;

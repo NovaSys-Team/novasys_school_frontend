@@ -8,14 +8,27 @@ import '../widgets/top_user_bar.dart';
 import '../widgets/document_row.dart';
 import 'upload_document_sheet.dart';
 
-class VerifyRejectedScreen extends StatelessWidget {
+class VerifyRejectedScreen extends StatefulWidget {
   const VerifyRejectedScreen({super.key});
 
+  @override
+  State<VerifyRejectedScreen> createState() => _VerifyRejectedScreenState();
+}
+
+class _VerifyRejectedScreenState extends State<VerifyRejectedScreen> {
   static const _bg = Color(0xFFF4F8F7);
   static const _ink = Color(0xFF0F2A29);
   static const _muted = Color(0xFF5E6F6D);
   static const _teal = Color(0xFF0A7C70);
   static const _mutedBg = Color(0xFFE7EDEC);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => verificationController.fetchStatus(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -125,9 +138,10 @@ class VerifyRejectedScreen extends StatelessWidget {
             const SizedBox(height: 16),
             GestureDetector(
               onTap: ctrl.allDone
-                  ? () {
-                      ctrl.resubmit();
-                      context.go(AppRoutes.driverVerifyReview);
+                  ? () async {
+                      final ok = await ctrl.resubmit();
+                      if (!context.mounted) return;
+                      if (ok) context.go(AppRoutes.driverVerifyReview);
                     }
                   : null,
               child: Container(
@@ -225,7 +239,11 @@ class _AdminNoteCard extends StatelessWidget {
           children: [
             const Text(
               'Reviewed by  ',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _muted),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: _muted,
+              ),
             ),
             Text(
               review.adminName,
@@ -238,7 +256,11 @@ class _AdminNoteCard extends StatelessWidget {
             const Spacer(),
             Text(
               review.reviewedAt,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _muted),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: _muted,
+              ),
             ),
           ],
         ),

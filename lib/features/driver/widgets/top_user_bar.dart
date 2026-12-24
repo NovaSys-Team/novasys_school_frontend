@@ -11,10 +11,7 @@ class TopUserBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const CircleAvatar(
-        radius: 22,
-        backgroundColor: _avatarBg,
-      ),
+      const CircleAvatar(radius: 22, backgroundColor: _avatarBg),
       const SizedBox(width: 12),
       const Expanded(
         child: Column(
@@ -22,11 +19,19 @@ class TopUserBar extends StatelessWidget {
           children: [
             Text(
               'Signed in with Google',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: _muted),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: _muted,
+              ),
             ),
             Text(
               'Ruwan Jayasinghe',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
             ),
           ],
         ),
@@ -35,7 +40,11 @@ class TopUserBar extends StatelessWidget {
         onPressed: () => debugPrint('Sign out tapped'),
         child: const Text(
           'Sign out',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _teal),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: _teal,
+          ),
         ),
       ),
     ],
