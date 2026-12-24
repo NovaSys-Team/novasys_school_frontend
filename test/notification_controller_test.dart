@@ -3,14 +3,20 @@ import 'package:novasys_school_frontend/features/parent/controllers/notification
 import 'package:novasys_school_frontend/features/parent/controllers/payment_controller.dart';
 import 'package:novasys_school_frontend/features/parent/models/parent_notification.dart';
 
+import 'support/fake_payment_api.dart';
+
 void main() {
   late PaymentController payments;
   late NotificationController inbox;
-  setUp(() {
+  late FakePaymentApi api;
+  setUp(() async {
+    api = FakePaymentApi(today: DateTime(2026, 12, 5));
     payments = PaymentController(
+      api: api,
       clock: () => DateTime(2026, 12, 5, 15),
       processingDelay: Duration.zero,
     );
+    await payments.reload();
     inbox = NotificationController(
       payments: payments,
       clock: () => DateTime(2026, 12, 5, 15),
@@ -45,14 +51,43 @@ void main() {
   test(
     'due and overdue notifications follow invoices and disappear after payment',
     () async {
-      expect(
-        inbox.items.any((n) => n.kind == NotificationKind.paymentDue),
-        isTrue,
-      );
+      // One invoice per parent per month carries ONE due date, so a single
+      // bill is either due soon or overdue - never both at once. The seeded
+      // bill fell due on 1 December, so on the 5th it is overdue.
       expect(
         inbox.items.any((n) => n.kind == NotificationKind.paymentOverdue),
         isTrue,
       );
+      expect(
+        inbox.items.any((n) => n.kind == NotificationKind.paymentDue),
+        isFalse,
+      );
+
+      // A parent whose bill is still a few days away gets the gentler notice.
+      final soonApi = FakePaymentApi(today: DateTime(2026, 12, 5))
+        ..dueInDays = 5
+        ..reset();
+      final soonPayments = PaymentController(
+        api: soonApi,
+        clock: () => DateTime(2026, 12, 5, 15),
+      );
+      addTearDown(soonPayments.dispose);
+      await soonPayments.reload();
+      final soonInbox = NotificationController(
+        payments: soonPayments,
+        clock: () => DateTime(2026, 12, 5, 15),
+        refreshDelay: Duration.zero,
+      );
+      addTearDown(soonInbox.dispose);
+      expect(
+        soonInbox.items.any((n) => n.kind == NotificationKind.paymentDue),
+        isTrue,
+      );
+      expect(
+        soonInbox.items.any((n) => n.kind == NotificationKind.paymentOverdue),
+        isFalse,
+      );
+
       payments.beginCheckout();
       await payments.pay(parentName: 'Parent');
       expect(inbox.items.where((n) => n.invoiceId != null), isEmpty);
@@ -94,8 +129,14 @@ void main() {
   test(
     'empty inbox refresh remains empty and disposal detaches payment listener',
     () async {
-      final emptyPayments = PaymentController();
-      emptyPayments.resetDemo(PaymentDemoScenario.noSubscription);
+      final emptyApi = FakePaymentApi(today: DateTime(2026, 12, 5))
+        ..storedInvoices.clear()
+        ..storedPayments.clear();
+      final emptyPayments = PaymentController(
+        api: emptyApi,
+        clock: () => DateTime(2026, 12, 5),
+      );
+      await emptyPayments.reload();
       final empty = NotificationController(
         payments: emptyPayments,
         seedDemo: false,
@@ -105,7 +146,6 @@ void main() {
       await empty.refresh();
       expect(empty.items, isEmpty);
       empty.dispose();
-      emptyPayments.resetDemo();
       emptyPayments.dispose();
     },
   );

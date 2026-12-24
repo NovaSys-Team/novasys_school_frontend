@@ -7,12 +7,14 @@ import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_cont
 import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 
 import 'support/fake_auth_api.dart';
+import 'support/fake_driver_payment_api.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     demoAuth.api = FakeAuthApi();
     demoAuth.reset();
     appRouter.go(AppRoutes.welcome);
+    await useFakeDriverPayments();
   });
   tearDown(demoAuth.reset);
 

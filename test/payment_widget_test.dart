@@ -8,6 +8,8 @@ import 'package:novasys_school_frontend/features/parent/controllers/payment_cont
 import 'package:novasys_school_frontend/features/parent/views/payments_page.dart';
 import 'package:novasys_school_frontend/features/parent/widgets/payment_widgets.dart';
 
+import 'support/fake_payment_api.dart';
+
 void main() {
   setUp(() {
     demoAuth.reset();
@@ -15,8 +17,9 @@ void main() {
   });
   tearDown(demoAuth.reset);
 
-  setUp(() {
-    parentPayments.resetDemo();
+  late FakePaymentApi api;
+  setUp(() async {
+    api = await useFakePayments(payDelay: const Duration(seconds: 1));
     appRouter.go(AppRoutes.payments);
   });
 
@@ -83,7 +86,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    parentPayments.resetDemo(PaymentDemoScenario.noHistory);
+    // A parent who has never paid: the backend has no history for them. The
+    // page starts the load itself, so nothing is awaited by hand here - inside
+    // testWidgets the clock is faked and an awaited load would never finish.
+    api.storedPayments.clear();
+    parentPayments.resetDemo();
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark(),

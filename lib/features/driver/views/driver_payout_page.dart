@@ -93,9 +93,9 @@ class DriverPayoutPage extends StatelessWidget {
                           style: TextStyle(fontSize: 12),
                         ),
                         const Divider(),
-                        PaymentDetail('Bank account', p.bank.masked),
-                        PaymentDetail('Account holder', p.bank.holder),
-                        PaymentDetail('Branch', p.bank.branch),
+                        PaymentDetail('Bank account', p.maskedAccount),
+                        PaymentDetail('Account holder', p.accountHolder),
+                        PaymentDetail('Branch', p.branch),
                         if (p.note.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Text(p.note),
@@ -244,9 +244,7 @@ class _DriverBankPageState extends State<DriverBankPage> {
               FilledButton(
                 onPressed: driverPayments.savingBank ? null : save,
                 child: Text(
-                  driverPayments.savingBank
-                      ? 'Saving…'
-                      : 'Save demo bank account',
+                  driverPayments.savingBank ? 'Saving…' : 'Save bank account',
                 ),
               ),
               TextButton(

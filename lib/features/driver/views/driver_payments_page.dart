@@ -16,7 +16,7 @@ class DriverPaymentsPage extends StatefulWidget {
 class _DriverPaymentsPageState extends State<DriverPaymentsPage> {
   bool payouts = false, filters = false;
   String query = '';
-  String? expanded = 'DP-202610-1';
+  String? expanded;
   StudentPaymentStatus? status;
   final search = TextEditingController();
   final scroll = ScrollController(keepScrollOffset: false);
@@ -267,7 +267,7 @@ class _DriverPaymentsPageState extends State<DriverPaymentsPage> {
                                           ),
                                         ),
                                         Text(
-                                          '${c.history[i].status == DriverPayoutStatus.paid ? 'Received' : 'Attempted'} ${paymentDate(c.history[i].date)} · BOC ••${c.history[i].bank.lastFour}',
+                                          '${c.history[i].status == DriverPayoutStatus.paid ? 'Received' : 'Attempted'} ${paymentDate(c.history[i].date)} · ${c.history[i].maskedAccount}',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ],

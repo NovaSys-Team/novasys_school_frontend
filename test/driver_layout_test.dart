@@ -10,6 +10,8 @@ import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
 import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 
+import 'support/fake_driver_payment_api.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Optional real-font screenshots for local visual review; normal CI needs no files.
@@ -33,6 +35,10 @@ void main() {
       );
       await icons.load();
     }
+  });
+
+  setUp(() async {
+    await useFakeDriverPayments();
   });
 
   for (final size in [
