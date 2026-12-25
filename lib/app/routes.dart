@@ -33,6 +33,9 @@ abstract final class AppRoutes {
   static const trips = '/trips';
   static const notifications = '/notifications';
   static const more = '/more';
+  static const children = '/children';
+  static const addChild = '/children/add';
+  static String editChild(int id) => '/children/$id/edit';
   static const payments = '/payments';
   static const checkout = '/payments/checkout';
   static const support = '/support';

@@ -167,35 +167,72 @@ class HomePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        Material(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 6,
-            ),
-            leading: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(11),
-                child: Icon(Icons.smart_toy_outlined, size: 21),
-              ),
-            ),
-            title: const Text(
-              'Questions? Ask the assistant',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: const Text('Prices, safety, how requests work'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(AppRoutes.supportChat),
-          ),
+        // The assistant row stays exactly where it was: parent_find_driver_test
+        // taps it without scrolling first, so anything added above it would
+        // push it off screen and break that test.
+        _HomeTile(
+          icon: Icons.smart_toy_outlined,
+          title: 'Questions? Ask the assistant',
+          subtitle: 'Prices, safety, how requests work',
+          onTap: () => context.push(AppRoutes.supportChat),
+        ),
+        const SizedBox(height: 12),
+        _HomeTile(
+          icon: Icons.child_care_outlined,
+          title: 'My children',
+          subtitle: 'Names, schools, pickup points, health notes',
+          onTap: () => context.push(AppRoutes.children),
         ),
       ],
+    );
+  }
+}
+
+/// A row on the home screen. Exactly the card the assistant row already used,
+/// lifted out so the children row looks identical rather than nearly so.
+class _HomeTile extends StatelessWidget {
+  const _HomeTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 6,
+        ),
+        leading: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(11),
+            child: Icon(icon, size: 21),
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
     );
   }
 }

@@ -26,6 +26,13 @@ class MorePage extends StatelessWidget {
         ),
       ),
       ListTile(
+        leading: const Icon(Icons.child_care_outlined),
+        title: const Text('My children', maxLines: 1),
+        subtitle: const Text('Add, edit or remove a child'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push(AppRoutes.children),
+      ),
+      ListTile(
         leading: const Icon(Icons.chat_bubble_outline),
         title: const Text('Help & support', maxLines: 1),
         trailing: const Icon(Icons.chevron_right),
