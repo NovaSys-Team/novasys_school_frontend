@@ -18,6 +18,10 @@ import '../features/parent/views/mark_absent_page.dart';
 import '../features/parent/views/home_page.dart';
 import '../features/parent/views/find_driver_page.dart';
 import '../features/parent/views/driver_details_page.dart';
+import '../features/parent/views/child_form_page.dart';
+import '../features/parent/views/children_page.dart';
+import '../features/parent/controllers/student_controller.dart';
+import '../features/parent/services/student_api.dart';
 import '../features/parent/views/seat_requests_page.dart';
 import '../features/parent/widgets/seat_request_form.dart';
 import '../features/parent/views/notifications_page.dart';
@@ -49,6 +53,7 @@ final GoRouter appRouter = GoRouter(
       AppRoutes.more,
       AppRoutes.payments,
       AppRoutes.support,
+      AppRoutes.children,
     ].any((root) => path == root || path.startsWith('$root/'));
     if (!driver && !parent) return null;
     if (!demoAuth.hasSession) return AppRoutes.welcome;
@@ -107,6 +112,25 @@ final GoRouter appRouter = GoRouter(
           state.extra is PasswordResetCode ? null : AppRoutes.forgotPassword,
       builder: (context, state) =>
           ResetPasswordPage(details: state.extra! as PasswordResetCode),
+    ),
+    GoRoute(
+      path: AppRoutes.children,
+      builder: (context, state) => const ChildrenPage(),
+    ),
+    GoRoute(
+      path: AppRoutes.addChild,
+      builder: (context, state) => const ChildFormPage(),
+    ),
+    GoRoute(
+      path: '${AppRoutes.children}/:id/edit',
+      // Reading children here also starts the first load. A link to a child
+      // this parent does not have falls back to the list.
+      redirect: (context, state) =>
+          _childOf(state.pathParameters['id']) == null
+          ? AppRoutes.children
+          : null,
+      builder: (context, state) =>
+          ChildFormPage(child: _childOf(state.pathParameters['id'])),
     ),
     GoRoute(
       path: AppRoutes.seatRequests,
@@ -220,3 +244,13 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
+
+/// The loaded child with this id, or null when the parent has no such child.
+Child? _childOf(String? rawId) {
+  final id = int.tryParse(rawId ?? '');
+  if (id == null) return null;
+  for (final child in parentStudents.children) {
+    if (child.id == id) return child;
+  }
+  return null;
+}
