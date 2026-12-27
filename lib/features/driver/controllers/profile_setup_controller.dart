@@ -35,6 +35,10 @@ class ProfileSetupController extends ChangeNotifier {
   // ── Loading / error state, per concern. ───────────────────────────
   bool loadingProfile = false;
   bool loadingVehicle = false;
+
+  /// Whether the backend holds a vehicle for this driver. Photos attach to a
+  /// vehicle, so there is nothing to attach them to until this is true.
+  bool vehicleSaved = false;
   bool loadingPricing = false;
   bool loadingSchools = false;
   bool loadingAreas = false;
@@ -149,6 +153,7 @@ class ProfileSetupController extends ChangeNotifier {
     try {
       final data = await _api.getVehicle(token);
       if (data != null) {
+        vehicleSaved = true;
         vehicle = _vehicleFromApi(data);
         airConditioned = vehicle.acAvailable;
         femaleAttendant = vehicle.femaleAttendant;
@@ -175,6 +180,7 @@ class ProfileSetupController extends ChangeNotifier {
       token: token,
       vehicle: _vehicleToApi(next),
     );
+    vehicleSaved = true;
     vehicle = _vehicleFromApi(remote);
     airConditioned = vehicle.acAvailable;
     femaleAttendant = vehicle.femaleAttendant;

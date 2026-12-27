@@ -182,75 +182,209 @@ class _SchoolsRouteSetupScreenState extends State<SchoolsRouteSetupScreen> {
     onPressed: () => _addArea(context),
   );
 
-  // Demo pickers until real school and area search exists.
+  // Suggestions only. The driver picks one or types their own, and sets
+  // their own arrival and leaving times either way: two drivers serving the
+  // same school do not reach it at the same minute.
+  static const _schoolSuggestions = [
+    'Visakha Vidyalaya',
+    'Royal College',
+    'St. Bridget\u2019s Convent',
+    'Ananda College',
+    'Devi Balika',
+  ];
+
+  static const _areaSuggestions = [
+    'Rajagiriya',
+    'Nawala',
+    'Kotte',
+    'Battaramulla',
+    'Nugegoda',
+  ];
+
   Future<void> _addSchool(BuildContext context) async {
-    const options = [
-      SchoolEntry(
-        name: 'Visakha Vidyalaya',
-        arriveAt: '07:25',
-        leaveAt: '13:40',
-      ),
-      SchoolEntry(name: 'Royal College', arriveAt: '07:35', leaveAt: '13:30'),
-      SchoolEntry(
-        name: 'St. Bridget’s Convent',
-        arriveAt: '07:20',
-        leaveAt: '13:45',
-      ),
-      SchoolEntry(name: 'Ananda College', arriveAt: '07:15', leaveAt: '13:35'),
-      SchoolEntry(name: 'Devi Balika', arriveAt: '07:30', leaveAt: '13:30'),
-    ];
     final added = profileSetup.route.schools.map((s) => s.name).toSet();
-    final school = await _pick<SchoolEntry>(context, 'Add school', [
-      for (final option in options)
-        if (!added.contains(option.name)) option,
-    ], (option) => option.name);
-    if (school != null) profileSetup.addSchool(school);
+    final name = await _pickName(context, 'Add school', [
+      for (final option in _schoolSuggestions)
+        if (!added.contains(option)) option,
+    ], 'Type a school name');
+    if (name == null || !context.mounted) return;
+    final times = await _askTimes(context, name);
+    if (times == null) return;
+    await profileSetup.addSchool(
+      SchoolEntry(name: name, arriveAt: times.$1, leaveAt: times.$2),
+    );
   }
 
   Future<void> _addArea(BuildContext context) async {
-    const options = [
-      'Rajagiriya',
-      'Nawala',
-      'Kotte',
-      'Battaramulla',
-      'Nugegoda',
-    ];
-    final added = profileSetup.route.areas;
-    final area = await _pick<String>(context, 'Add area', [
-      for (final option in options)
+    final added = profileSetup.route.areas.toSet();
+    final area = await _pickName(context, 'Add area', [
+      for (final option in _areaSuggestions)
         if (!added.contains(option)) option,
-    ], (option) => option);
-    if (area != null) profileSetup.addArea(area);
+    ], 'Type an area name');
+    if (area != null) await profileSetup.addArea(area);
   }
 
-  Future<T?> _pick<T>(
+  /// Offers [suggestions], plus a way to type a name that is not among them.
+  /// Returns null if the driver backs out. The sheet pops an empty string to
+  /// mean "let me type my own", which a real name never is.
+  Future<String?> _pickName(
     BuildContext context,
     String title,
-    List<T> options,
-    String Function(T) label,
-  ) => showModalBottomSheet<T>(
-    context: context,
-    backgroundColor: Colors.white,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(
-            title: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w800, color: _ink),
-            ),
-          ),
-          if (options.isEmpty)
-            const ListTile(title: Text('All demo options are added.')),
-          for (final option in options)
+    List<String> suggestions,
+    String customLabel,
+  ) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
             ListTile(
-              title: Text(label(option)),
-              onTap: () => Navigator.of(context).pop(option),
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
             ),
+            for (final option in suggestions)
+              ListTile(
+                title: Text(option),
+                onTap: () => Navigator.of(sheetContext).pop(option),
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: _teal),
+              title: Text(
+                customLabel,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _teal,
+                ),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop(''),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return null;
+    if (picked.isNotEmpty) return picked;
+    if (!context.mounted) return null;
+    return _askName(context, customLabel);
+  }
+
+  /// Deliberately has no TextEditingController. One owned here would have to
+  /// be disposed after showDialog returns, which is while the dialog's route
+  /// is still tearing down, and disposing a controller whose field is still
+  /// mounted trips a framework assertion. Reading the text through onChanged
+  /// avoids owning anything that needs disposing.
+  Future<String?> _askName(BuildContext context, String label) {
+    var typed = '';
+    String? cleaned(String value) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(label),
+        content: TextField(
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Name'),
+          onChanged: (value) => typed = value,
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(cleaned(value)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(cleaned(typed)),
+            child: const Text('Next'),
+          ),
         ],
       ),
-    ),
+    );
+  }
+
+  /// Asks when this driver reaches [school] and when they leave it. Returns
+  /// (arrive, leave) as HH:mm, or null if they back out.
+  Future<(String, String)?> _askTimes(
+    BuildContext context,
+    String school,
+  ) async {
+    var arrive = const TimeOfDay(hour: 7, minute: 0);
+    var leave = const TimeOfDay(hour: 13, minute: 30);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (builderContext, setDialogState) => AlertDialog(
+          title: Text(school),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _timeRow('Arrive at', arrive, () async {
+                final picked = await showTimePicker(
+                  context: builderContext,
+                  initialTime: arrive,
+                );
+                if (picked != null) setDialogState(() => arrive = picked);
+              }),
+              const SizedBox(height: 4),
+              _timeRow('Leave at', leave, () async {
+                final picked = await showTimePicker(
+                  context: builderContext,
+                  initialTime: leave,
+                );
+                if (picked != null) setDialogState(() => leave = picked);
+              }),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return null;
+    return (_hhmm(arrive), _hhmm(leave));
+  }
+
+  /// 24-hour HH:mm, which is what the backend stores and the cards show.
+  static String _hhmm(TimeOfDay time) =>
+      '${time.hour.toString().padLeft(2, '0')}:'
+      '${time.minute.toString().padLeft(2, '0')}';
+
+  Widget _timeRow(String label, TimeOfDay value, VoidCallback onTap) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: const TextStyle(fontSize: 15, color: _ink)),
+      ),
+      TextButton(
+        onPressed: onTap,
+        child: Text(
+          _hhmm(value),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _teal,
+          ),
+        ),
+      ),
+    ],
   );
 }

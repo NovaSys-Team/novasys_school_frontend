@@ -24,23 +24,117 @@ class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
 
   final _picker = ImagePicker();
 
+  final _make = TextEditingController();
+  final _model = TextEditingController();
+  final _year = TextEditingController();
+  final _plate = TextEditingController();
+  final _seats = TextEditingController();
+
+  late final List<TextEditingController> _fields = [
+    _make,
+    _model,
+    _year,
+    _plate,
+    _seats,
+  ];
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => profileSetup.fetchVehicle(),
-    );
+    // Fill the fields after the vehicle has arrived, not during a build: the
+    // first build runs before the fetch starts, so seeding there would copy
+    // an empty vehicle and then never correct itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await profileSetup.fetchVehicle();
+      if (!mounted) return;
+      final v = profileSetup.vehicle;
+      _make.text = v.make;
+      _model.text = v.model;
+      _year.text = v.year;
+      _plate.text = v.plateNumber;
+      if (v.seatCapacity > 0) _seats.text = '${v.seatCapacity}';
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final field in _fields) {
+      field.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _pickVehiclePhoto(String label) async {
+    final messenger = ScaffoldMessenger.of(context);
+    // Photos attach to a vehicle, so the backend refuses them until one
+    // exists. Say so here instead of letting the upload fail quietly.
+    if (!profileSetup.vehicleSaved) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Add your vehicle details and tap Next first.'),
+        ),
+      );
+      return;
+    }
     final file = await _picker.pickImage(source: ImageSource.gallery);
     if (file == null) return;
     final ok = await profileSetup.uploadVehiclePhoto(label, file);
-    if (ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$label photo uploaded')),
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '$label photo uploaded'
+              : profileSetup.error ?? 'Could not upload the photo.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveAndContinue() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final seats = int.tryParse(_seats.text.trim()) ?? 0;
+    if (_make.text.trim().isEmpty ||
+        _model.text.trim().isEmpty ||
+        _year.text.trim().isEmpty ||
+        _plate.text.trim().isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Make, model, year and number plate are required.'),
+        ),
       );
+      return;
     }
+    // The backend accepts 6 to 40 seats. Catching it here keeps the driver
+    // from losing the form to a validation error.
+    if (seats < 6 || seats > 40) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Student seats must be between 6 and 40.')),
+      );
+      return;
+    }
+    final saved = await profileSetup.saveVehicle(
+      profileSetup.vehicle.copyWith(
+        make: _make.text.trim(),
+        model: _model.text.trim(),
+        year: _year.text.trim(),
+        plateNumber: _plate.text.trim(),
+        seatCapacity: seats,
+        acAvailable: profileSetup.airConditioned,
+        femaleAttendant: profileSetup.femaleAttendant,
+      ),
+    );
+    if (!mounted) return;
+    if (!saved) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(profileSetup.error ?? 'Could not save your vehicle.'),
+        ),
+      );
+      return;
+    }
+    router.push(AppRoutes.driverPricingSetup);
   }
 
   @override
@@ -50,7 +144,6 @@ class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
       child: ListenableBuilder(
         listenable: profileSetup,
         builder: (context, _) {
-          final v = profileSetup.vehicle;
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             child: Center(
@@ -96,13 +189,29 @@ class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _fieldRow('Model', '${v.make} ${v.model}', 'Year', v.year),
+                    _fieldRow(
+                      _field('Make', _make, hint: 'Toyota'),
+                      _field('Model', _model, hint: 'Hiace'),
+                    ),
                     const SizedBox(height: 12),
                     _fieldRow(
-                      'Number plate',
-                      v.plateNumber,
-                      'Student seats',
-                      '${v.seatCapacity}',
+                      _field(
+                        'Year',
+                        _year,
+                        hint: '2018',
+                        keyboard: TextInputType.number,
+                      ),
+                      _field('Number plate', _plate, hint: 'ABC-1234'),
+                    ),
+                    const SizedBox(height: 12),
+                    _fieldRow(
+                      _field(
+                        'Student seats',
+                        _seats,
+                        hint: '6 to 40',
+                        keyboard: TextInputType.number,
+                      ),
+                      const SizedBox.shrink(),
                     ),
                     const SizedBox(height: 12),
                     _toggleRow(
@@ -120,8 +229,7 @@ class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
                     SizedBox(
                       height: 54,
                       child: ElevatedButton(
-                        onPressed: () =>
-                            context.push(AppRoutes.driverPricingSetup),
+                        onPressed: profileSetup.busy ? null : _saveAndContinue,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _teal,
                           foregroundColor: Colors.white,
@@ -216,33 +324,45 @@ class _VehicleSetupScreenState extends State<VehicleSetupScreen> {
     );
   }
 
-  Widget _fieldRow(
-    String leftLabel,
-    String leftValue,
-    String rightLabel,
-    String rightValue,
-  ) => Row(
+  Widget _fieldRow(Widget left, Widget right) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(child: _field(leftLabel, leftValue)),
+      Expanded(child: left),
       const SizedBox(width: 12),
-      Expanded(child: _field(rightLabel, rightValue)),
+      Expanded(child: right),
     ],
   );
 
-  Widget _field(String label, String value) => SetupFormCard(
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    String? hint,
+    TextInputType? keyboard,
+  }) => SetupFormCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: _muted)),
         const SizedBox(height: 4),
-        Text(
-          value,
+        TextField(
+          controller: controller,
+          keyboardType: keyboard,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             color: _ink,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
+            hintText: hint,
+            hintStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w400,
+              color: Color(0xFF9AAAA8),
+            ),
           ),
         ),
       ],
