@@ -135,8 +135,10 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SetupStepHeader(
-                      currentStep: 0,
-                      totalSteps: 4,
+                      // No step number: the four numbered steps are the
+                      // vehicle, the price, the schools and the home point.
+                      // Numbering this screen too showed "Step 1 of 4"
+                      // twice, here and again on the vehicle screen.
                       onBack: () {
                         if (context.canPop()) {
                           context.pop();
