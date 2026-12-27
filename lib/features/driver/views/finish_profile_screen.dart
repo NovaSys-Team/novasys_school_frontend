@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../app/routes.dart';
 import '../../../core/api/api_config.dart';
 import '../controllers/profile_setup_controller.dart';
+import '../models/profile_setup.dart';
 import '../widgets/setup_step_header.dart';
 import '../widgets/setup_form_card.dart';
 
@@ -16,12 +17,105 @@ class FinishProfileScreen extends StatefulWidget {
 }
 
 class _FinishProfileScreenState extends State<FinishProfileScreen> {
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _phone = TextEditingController();
+  final _nic = TextEditingController();
+  final _licenseNo = TextEditingController();
+  final _address = TextEditingController();
+  final _bankName = TextEditingController();
+  final _bankBranch = TextEditingController();
+  final _accountNumber = TextEditingController();
+  final _accountHolder = TextEditingController();
+
+  late final List<TextEditingController> _fields = [
+    _firstName,
+    _lastName,
+    _phone,
+    _nic,
+    _licenseNo,
+    _address,
+    _bankName,
+    _bankBranch,
+    _accountNumber,
+    _accountHolder,
+  ];
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => profileSetup.fetchProfile(),
+    // Fill the fields after the profile has arrived, not during a build: the
+    // first build runs before the fetch even starts, so seeding there would
+    // copy an empty profile and leave the driver's own name blank. Seeding
+    // once, here, also means a later rebuild cannot wipe what they are
+    // part-way through typing.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await profileSetup.fetchProfile();
+      if (!mounted) return;
+      _fill(profileSetup.profile);
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final field in _fields) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(DriverProfile p) {
+    _firstName.text = p.firstName;
+    _lastName.text = p.lastName;
+    _phone.text = p.phone;
+    _nic.text = p.nic;
+    _licenseNo.text = p.licenseNo;
+    _address.text = p.address;
+    _bankName.text = p.bankName;
+    _bankBranch.text = p.bankBranch;
+    _accountNumber.text = p.accountNumber;
+    _accountHolder.text = p.accountHolder;
+  }
+
+  Future<void> _saveAndContinue() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    // The backend rejects these three as blank. Say so plainly here, rather
+    // than letting it come back as a validation failure.
+    if (_firstName.text.trim().isEmpty ||
+        _lastName.text.trim().isEmpty ||
+        _phone.text.trim().isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('First name, last name and phone number are required.'),
+        ),
+      );
+      return;
+    }
+    final saved = await profileSetup.saveProfile(
+      profileSetup.profile.copyWith(
+        firstName: _firstName.text.trim(),
+        lastName: _lastName.text.trim(),
+        phone: _phone.text.trim(),
+        nic: _nic.text.trim(),
+        licenseNo: _licenseNo.text.trim(),
+        address: _address.text.trim(),
+        bankName: _bankName.text.trim(),
+        bankBranch: _bankBranch.text.trim(),
+        accountNumber: _accountNumber.text.trim(),
+        accountHolder: _accountHolder.text.trim(),
+      ),
     );
+    if (!mounted) return;
+    if (!saved) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(profileSetup.error ?? 'Could not save your profile.'),
+        ),
+      );
+      return;
+    }
+    router.push(AppRoutes.driverVehicleSetup);
   }
 
   @override
@@ -183,27 +277,38 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                           ),
                           SetupFormField(
                             label: 'First name',
-                            value: p.firstName,
+                            controller: _firstName,
                           ),
-                          SetupFormField(label: 'Last name', value: p.lastName),
+                          SetupFormField(
+                            label: 'Last name',
+                            controller: _lastName,
+                          ),
                           SetupFormField(
                             label: 'Phone number',
-                            value: p.phone,
+                            controller: _phone,
                             icon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            hintText: '07X XXX XXXX',
                           ),
+                          // Read-only: the email identifies the account and is
+                          // set when the driver signs up.
                           SetupFormField(
                             label: 'Email',
                             value: p.email,
                             icon: Icons.email_outlined,
                           ),
-                          SetupFormField(label: 'NIC number', value: p.nic),
+                          SetupFormField(
+                            label: 'NIC number',
+                            controller: _nic,
+                            hintText: '200012345678',
+                          ),
                           SetupFormField(
                             label: 'Licence number',
-                            value: p.licenseNo,
+                            controller: _licenseNo,
                           ),
                           SetupFormField(
                             label: 'Address',
-                            value: p.address,
+                            controller: _address,
                             icon: Icons.location_on_outlined,
                           ),
                         ],
@@ -259,15 +364,22 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                               ),
                             ],
                           ),
-                          SetupFormField(label: 'Bank name', value: p.bankName),
-                          SetupFormField(label: 'Branch', value: p.bankBranch),
+                          SetupFormField(
+                            label: 'Bank name',
+                            controller: _bankName,
+                          ),
+                          SetupFormField(
+                            label: 'Branch',
+                            controller: _bankBranch,
+                          ),
                           SetupFormField(
                             label: 'Account number',
-                            value: p.accountNumber,
+                            controller: _accountNumber,
+                            keyboardType: TextInputType.number,
                           ),
                           SetupFormField(
                             label: 'Account holder',
-                            value: p.accountHolder,
+                            controller: _accountHolder,
                           ),
                         ],
                       ),
@@ -336,8 +448,9 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                     SizedBox(
                       height: 54,
                       child: ElevatedButton(
-                        onPressed: profileSetup.agreedToTerms
-                            ? () => context.push(AppRoutes.driverVehicleSetup)
+                        onPressed:
+                            profileSetup.agreedToTerms && !profileSetup.busy
+                            ? _saveAndContinue
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0A7C70),
