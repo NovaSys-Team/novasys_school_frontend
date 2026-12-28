@@ -116,6 +116,126 @@ class SupportStatus extends StatelessWidget {
   }
 }
 
+/// The "we are fetching your tickets" card.
+///
+/// It stands in for the "No tickets found" card while the first load is still
+/// running, so an empty inbox and an unfinished fetch no longer look alike. It
+/// is the same [PaymentCard] the empty state uses, with the same column of
+/// icon-sized marker and text.
+class SupportLoading extends StatelessWidget {
+  const SupportLoading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => PaymentCard(
+    child: Column(
+      children: [
+        const SizedBox(
+          width: 36,
+          height: 36,
+          child: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.4),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(label),
+      ],
+    ),
+  );
+}
+
+/// The box at the foot of a ticket's timeline, for answering the admin.
+///
+/// One widget serves the parent ticket page and the driver ticket page: both
+/// show the same timeline and both post to the same endpoint, so both get the
+/// same box. [onSend] is the controller's reply(), which answers null when the
+/// message was stored and the backend's own words when it was not.
+///
+/// The caller decides whether to show this at all. Neither page shows it on a
+/// ticket that is resolved, approved or rejected: there is nothing left to
+/// answer.
+class SupportReplyBox extends StatefulWidget {
+  const SupportReplyBox({super.key, required this.onSend});
+
+  /// Returns null on success, or a message to show.
+  final Future<String?> Function(String text) onSend;
+
+  /// The longest message the backend accepts, in characters.
+  static const limit = 2000;
+
+  @override
+  State<SupportReplyBox> createState() => _SupportReplyBoxState();
+}
+
+class _SupportReplyBoxState extends State<SupportReplyBox> {
+  final input = TextEditingController();
+  bool sending = false;
+  String? error;
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    final text = input.text.trim();
+    if (sending || text.isEmpty) return;
+    setState(() {
+      sending = true;
+      error = null;
+    });
+    final failure = await widget.onSend(text);
+    if (!mounted) return;
+    setState(() {
+      sending = false;
+      error = failure;
+      if (failure == null) input.clear();
+    });
+    if (failure == null && mounted) FocusScope.of(context).unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) => PaymentCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Reply to support',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        TextField(
+          controller: input,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: SupportReplyBox.limit,
+          enabled: !sending,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Your message',
+            hintText: 'Add anything the admin should know.',
+          ),
+        ),
+        SupportAction(
+          label: sending ? 'Sending…' : 'Send reply',
+          icon: Icons.send_outlined,
+          onPressed: sending || input.text.trim().isEmpty ? null : send,
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(error!, style: const TextStyle(fontSize: 12)),
+          ),
+      ],
+    ),
+  );
+}
+
 class SupportAction extends StatelessWidget {
   const SupportAction({
     super.key,

@@ -5,13 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novasys_school_frontend/app/app.dart';
 import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/parent/controllers/support_controller.dart';
+import 'package:novasys_school_frontend/features/parent/models/support.dart';
 import 'package:novasys_school_frontend/features/parent/views/support_chat_page.dart';
 import 'package:novasys_school_frontend/features/parent/views/support_ticket_page.dart';
 
+import 'support/fake_support_api.dart';
+
 void main() {
-  setUp(() {
+  late FakeSupportApi api;
+  setUp(() async {
     demoAuth.reset();
     demoAuth.demoLogin(appRouter, ProfileRole.parent);
+    api = await useFakeSupport();
   });
   tearDown(demoAuth.reset);
 
@@ -53,7 +58,7 @@ void main() {
     },
   );
   testWidgets(
-    'complaint validates then confirms and shows simulated admin reply',
+    'complaint validates, submits to the backend and shows the admin reply',
     (tester) async {
       appRouter.go(AppRoutes.supportComplaint);
       await tester.pumpWidget(const StarterApp());
@@ -62,10 +67,11 @@ void main() {
       await tester.tap(find.text('Submit complaint'));
       await tester.pumpAndSettle();
       expect(find.text('Select a child.'), findsOneWidget);
-      await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Amaya Perera').last);
+      // The parent's real children, loaded from the students endpoint.
+      await tester.tap(find.text('Sanuli Perera').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Category *'));
       await tester.pumpAndSettle();
@@ -80,13 +86,72 @@ void main() {
       await tester.tap(find.text('Submit complaint'));
       await tester.pumpAndSettle();
       expect(find.text('Submitted successfully'), findsOneWidget);
-      await tester.ensureVisible(find.text('Simulate admin reply'));
-      await tester.tap(find.text('Simulate admin reply'));
+      // The child's ID went to the backend, not the name.
+      expect(api.openCalls.single.studentId, 1);
+      expect(api.openCalls.single.category, 'COMPLAINT');
+
+      final opened = parentSupport.tickets.first;
+      expect(opened.child, 'Sanuli Perera');
+      expect(opened.updates.length, 1);
+
+      // A real admin answer, from the admin console side of the fake backend.
+      api.adminReply(
+        opened.id,
+        'We are reviewing the route with the driver.',
+        status: 'IN_PROGRESS',
+      );
+      parentSupport.reset();
       await tester.pumpAndSettle();
       expect(parentSupport.tickets.first.updates.length, 2);
+      expect(
+        find.text('Admin Shehani: We are reviewing the route with the driver.'),
+        findsOneWidget,
+      );
+      expect(find.text('In progress'), findsWidgets);
+
+      // The reply box answers the admin on the parent's own ticket.
+      await tester.ensureVisible(find.text('Reply to support'));
+      await tester.enterText(
+        find.byType(TextField),
+        'The van was late again this morning.',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Send reply'));
+      await tester.tap(find.text('Send reply'));
+      await tester.pumpAndSettle();
+      expect(api.messageCalls.single.text, 'The van was late again this morning.');
+      expect(
+        find.text('The van was late again this morning.'),
+        findsOneWidget,
+        reason: 'the new message is on the timeline',
+      );
+      // A parent's own message does not change the status.
+      expect(parentSupport.tickets.first.status, TicketStatus.inProgress);
+
+      // Once the admin closes it there is nothing left to answer.
+      api.changeStatus(parentSupport.tickets.first.id, 'RESOLVED');
+      parentSupport.reset();
+      await tester.pumpAndSettle();
+      expect(find.text('Reply to support'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('the ticket list shows a loading state before the first answer', (
+    tester,
+  ) async {
+    api.delay = const Duration(seconds: 1);
+    parentSupport.reset();
+    appRouter.go(AppRoutes.support);
+    await tester.pumpWidget(const StarterApp());
+    await tester.pump();
+    expect(find.text('Loading your tickets…'), findsOneWidget);
+    expect(find.text('No tickets found'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Loading your tickets…'), findsNothing);
+    expect(find.text('Pickup time change'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('dark chat handles keyboard and large text; service form fits', (
     tester,
   ) async {

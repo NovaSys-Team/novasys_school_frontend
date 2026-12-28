@@ -18,12 +18,25 @@ class SupportFormPage extends StatefulWidget {
   State<SupportFormPage> createState() => _SupportFormPageState();
 }
 
+/// The longest description the backend accepts, in characters.
+const _descriptionLimit = 2000;
+
+/// Cuts text to what the backend will accept.
+String _fit(String value) => value.length <= _descriptionLimit
+    ? value
+    : value.substring(0, _descriptionLimit);
+
 class _SupportFormPageState extends State<SupportFormPage> {
   final form = GlobalKey<FormState>();
   final subject = TextEditingController();
   final details = TextEditingController();
   final reason = TextEditingController();
-  String? child, attachment;
+
+  /// The backend's id for the chosen child. The ticket is sent with the id,
+  /// never with the name.
+  int? child;
+
+  String? attachment;
   SupportCategory? category;
   ServiceType type = ServiceType.pickup;
   @override
@@ -31,7 +44,9 @@ class _SupportFormPageState extends State<SupportFormPage> {
     super.initState();
     if (widget.fromChat) {
       subject.text = 'Assistant follow-up';
-      details.text = parentSupport.transcript;
+      // The backend refuses a description over 2000 characters, so a long
+      // conversation is cut to fit. The parent can edit it before sending.
+      details.text = _fit(parentSupport.transcript);
       category = SupportCategory.other;
     }
   }
@@ -48,7 +63,7 @@ class _SupportFormPageState extends State<SupportFormPage> {
     if (!form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     final ticket = await parentSupport.submit(
-      child: child!,
+      studentId: child!,
       category: widget.service
           ? (type == ServiceType.driver
                 ? SupportCategory.driver
@@ -93,13 +108,16 @@ class _SupportFormPageState extends State<SupportFormPage> {
                     ? 'Changes take effect only after admin approval.'
                     : 'Our support team will review your concern. Required fields are marked *.',
               ),
-              DropdownButtonFormField<String>(
+              DropdownButtonFormField<int>(
                 initialValue: child,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Child *'),
                 items: [
-                  for (final name in SupportController.children)
-                    DropdownMenuItem(value: name, child: Text(name)),
+                  for (final item in parentSupport.children)
+                    DropdownMenuItem(
+                      value: item.id,
+                      child: Text(item.fullName),
+                    ),
                 ],
                 onChanged: (value) => setState(() => child = value),
                 validator: (value) => value == null ? 'Select a child.' : null,
@@ -143,7 +161,7 @@ class _SupportFormPageState extends State<SupportFormPage> {
                 controller: details,
                 minLines: 4,
                 maxLines: 10,
-                maxLength: widget.fromChat ? null : 2000,
+                maxLength: _descriptionLimit,
                 decoration: InputDecoration(
                   labelText: widget.service
                       ? 'Request details *'
@@ -211,10 +229,11 @@ class _SupportFormPageState extends State<SupportFormPage> {
                 icon: Icons.send_outlined,
                 onPressed: parentSupport.submitting ? null : submit,
               ),
-              const Text(
-                'Mock submission only. No information is sent to an admin.',
+              Text(
+                parentSupport.submitError ??
+                    'Sent to the NovaSys admin team. Track replies in My tickets.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 12),
               ),
             ],
           ),
@@ -242,7 +261,11 @@ class SupportTicketPage extends StatelessWidget {
         if (ticket == null) {
           return PaymentBody(
             children: [
-              const Text('Ticket not found in this demo session.'),
+              Text(
+                parentSupport.loading
+                    ? 'Loading your ticket…'
+                    : parentSupport.error ?? 'Ticket not found.',
+              ),
               TextButton(
                 onPressed: () => context.go(AppRoutes.support),
                 child: const Text('Back to support'),
@@ -357,62 +380,8 @@ class SupportTicketPage extends StatelessWidget {
                 ),
               ),
             if (!closed)
-              PaymentCard(
-                tinted: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Demo controls',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const Text(
-                      'Preview a simulated admin decision. No live admin is connected.',
-                    ),
-                    const SizedBox(height: 10),
-                    if (ticket.serviceType != null)
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          OutlinedButton(
-                            onPressed: () => parentSupport.simulateReply(
-                              id,
-                              TicketStatus.approved,
-                            ),
-                            child: const Text('Simulate approval'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => parentSupport.simulateReply(
-                              id,
-                              TicketStatus.rejected,
-                            ),
-                            child: const Text('Simulate rejection'),
-                          ),
-                        ],
-                      )
-                    else
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          if (ticket.status == TicketStatus.pending)
-                            OutlinedButton(
-                              onPressed: () => parentSupport.simulateReply(
-                                id,
-                                TicketStatus.inProgress,
-                              ),
-                              child: const Text('Simulate admin reply'),
-                            ),
-                          OutlinedButton(
-                            onPressed: () => parentSupport.simulateReply(
-                              id,
-                              TicketStatus.resolved,
-                            ),
-                            child: const Text('Simulate resolution'),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
+              SupportReplyBox(
+                onSend: (text) => parentSupport.reply(id, text),
               ),
             TextButton(
               onPressed: () => context.go(AppRoutes.support),

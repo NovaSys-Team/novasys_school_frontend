@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
 import '../../parent/widgets/payment_widgets.dart';
-import '../../parent/widgets/support_widgets.dart' show SupportStatus;
+import '../../parent/widgets/support_widgets.dart'
+    show SupportLoading, SupportReplyBox, SupportStatus;
 import '../controllers/driver_support_controller.dart';
 import '../models/driver_support.dart';
 import '../widgets/driver_widgets.dart';
@@ -21,6 +22,14 @@ class DriverTicketFormPage extends StatefulWidget {
   @override
   State<DriverTicketFormPage> createState() => _DriverTicketFormPageState();
 }
+
+/// The longest description the backend accepts, in characters.
+const _descriptionLimit = 2000;
+
+/// Cuts text to what the backend will accept.
+String _fit(String value) => value.length <= _descriptionLimit
+    ? value
+    : value.substring(0, _descriptionLimit);
 
 class _DriverTicketFormPageState extends State<DriverTicketFormPage> {
   final form = GlobalKey<FormState>();
@@ -42,7 +51,9 @@ class _DriverTicketFormPageState extends State<DriverTicketFormPage> {
     }
     if (widget.fromChat) {
       subject.text = 'Assistant follow-up';
-      details.text = driverSupport.transcript;
+      // The backend refuses a description over 2000 characters, so a long
+      // conversation is cut to fit. The driver can edit it before sending.
+      details.text = _fit(driverSupport.transcript);
       topic = DriverHelpTopic.other;
     }
   }
@@ -85,8 +96,9 @@ class _DriverTicketFormPageState extends State<DriverTicketFormPage> {
                 'Tell us how we can help',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
               ),
-              const Text(
-                'Fields marked * are required. This is a local demo submission.',
+              Text(
+                driverSupport.submitError ??
+                    'Fields marked * are required. Your request goes to the NovaSys admin team.',
               ),
               DropdownButtonFormField<DriverTicketKind>(
                 initialValue: kind,
@@ -137,7 +149,7 @@ class _DriverTicketFormPageState extends State<DriverTicketFormPage> {
                 controller: details,
                 minLines: 4,
                 maxLines: 10,
-                maxLength: widget.fromChat ? null : 2000,
+                maxLength: _descriptionLimit,
                 decoration: const InputDecoration(
                   labelText: 'Details and reason *',
                   hintText: 'Include dates and the change or help you need.',
@@ -237,15 +249,17 @@ class _DriverTicketsPageState extends State<DriverTicketsPage> {
               ),
             ),
             if (tickets.isEmpty)
-              const PaymentCard(
-                child: Column(
-                  children: [
-                    Icon(Icons.inbox_outlined, size: 36),
-                    Text('No tickets found.'),
-                    Text('Try another filter or submit a request.'),
-                  ],
-                ),
-              ),
+              driverSupport.loading
+                  ? const SupportLoading('Loading your tickets…')
+                  : const PaymentCard(
+                      child: Column(
+                        children: [
+                          Icon(Icons.inbox_outlined, size: 36),
+                          Text('No tickets found.'),
+                          Text('Try another filter or submit a request.'),
+                        ],
+                      ),
+                    ),
             for (final t in tickets)
               InkWell(
                 onTap: () => context.push('${AppRoutes.driverTickets}/${t.id}'),
@@ -304,7 +318,11 @@ class DriverTicketPage extends StatelessWidget {
         if (t == null) {
           return PaymentBody(
             children: [
-              const Text('Ticket not found in this Driver session.'),
+              Text(
+                driverSupport.loading
+                    ? 'Loading your ticket…'
+                    : driverSupport.error ?? 'Ticket not found.',
+              ),
               TextButton(
                 onPressed: () => context.go(AppRoutes.driverTickets),
                 child: const Text('My tickets'),
@@ -396,42 +414,8 @@ class DriverTicketPage extends StatelessWidget {
                 ),
               ),
             if (!closed)
-              PaymentCard(
-                tinted: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Simulated admin controls',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const Text(
-                      'Local demo only. These actions do not alter payments or live service records.',
-                    ),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        if (t.status == TicketStatus.pending)
-                          OutlinedButton(
-                            onPressed: () => driverSupport.simulateReply(
-                              id,
-                              TicketStatus.inProgress,
-                            ),
-                            child: const Text('Simulate reply'),
-                          ),
-                        for (final next
-                            in t.kind == DriverTicketKind.serviceRequest
-                                ? [TicketStatus.approved, TicketStatus.rejected]
-                                : [TicketStatus.resolved])
-                          OutlinedButton(
-                            onPressed: () =>
-                                driverSupport.simulateReply(id, next),
-                            child: Text('Simulate ${next.label.toLowerCase()}'),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+              SupportReplyBox(
+                onSend: (text) => driverSupport.reply(id, text),
               ),
             TextButton(
               onPressed: () => context.go(AppRoutes.driverTickets),
