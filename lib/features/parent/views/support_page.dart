@@ -221,18 +221,20 @@ class _SupportPageState extends State<SupportPage> {
                           ),
                         const SizedBox(height: 10),
                         if (tickets.isEmpty)
-                          const PaymentCard(
-                            child: Column(
-                              children: [
-                                Icon(Icons.inbox_outlined, size: 36),
-                                SizedBox(height: 8),
-                                Text('No tickets found'),
-                                Text(
-                                  'Try another search or create a new request.',
+                          parentSupport.loading
+                              ? const SupportLoading('Loading your tickets…')
+                              : const PaymentCard(
+                                  child: Column(
+                                    children: [
+                                      Icon(Icons.inbox_outlined, size: 36),
+                                      SizedBox(height: 8),
+                                      Text('No tickets found'),
+                                      Text(
+                                        'Try another search or create a new request.',
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
-                          ),
                         for (final ticket in tickets)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -284,10 +286,11 @@ class _SupportPageState extends State<SupportPage> {
                           icon: const Icon(Icons.add),
                           label: const Text('New service request', maxLines: 1),
                         ),
-                        const Text(
-                          'Demo support • All tickets and replies are local to this session.',
+                        Text(
+                          parentSupport.error ??
+                              'Your tickets and the admin replies to them come from the NovaSys support team.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: 11),
                         ),
                       ],
                     ),

@@ -12,12 +12,15 @@ import 'package:novasys_school_frontend/features/driver/views/driver_payments_pa
 import 'package:novasys_school_frontend/features/driver/views/driver_support_page.dart';
 
 import 'support/fake_driver_payment_api.dart';
+import 'support/fake_driver_support_api.dart';
 
 void main() {
+  late FakeDriverSupportApi support;
   setUp(() async {
     demoAuth.reset();
     demoAuth.demoLogin(appRouter, ProfileRole.driver);
     await useFakeDriverPayments();
+    support = await useFakeDriverSupport(seed: false);
   });
   tearDown(demoAuth.reset);
 
@@ -146,13 +149,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Request submitted'), findsOneWidget);
       expect(driverSupport.tickets.first.reference, 'PO-202610');
-      await tester.ensureVisible(find.text('Simulate reply'));
-      await tester.tap(find.text('Simulate reply'));
+      expect(support.openCalls.single.reference, 'PO-202610');
+      // A real admin answer, from the admin console side of the fake backend.
+      support.adminReply(
+        driverSupport.tickets.first.id,
+        'We are checking the bank file.',
+        status: 'IN_PROGRESS',
+      );
+      driverSupport.reset();
       await tester.pumpAndSettle();
       expect(driverSupport.tickets.first.status, TicketStatus.inProgress);
+      expect(
+        find.text('Admin Kavindu: We are checking the bank file.'),
+        findsOneWidget,
+      );
+
+      // The reply box answers the admin on the driver's own ticket.
+      await tester.ensureVisible(find.text('Reply to support'));
+      await tester.enterText(
+        find.byType(TextField),
+        'The payout still has not arrived.',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Send reply'));
+      await tester.tap(find.text('Send reply'));
+      await tester.pumpAndSettle();
+      expect(support.messageCalls.single.text, 'The payout still has not arrived.');
+      expect(find.text('The payout still has not arrived.'), findsOneWidget);
+      // A driver's own message does not change the status.
+      expect(driverSupport.tickets.first.status, TicketStatus.inProgress);
+
+      // Once the admin closes it there is nothing left to answer.
+      support.changeStatus(driverSupport.tickets.first.id, 'RESOLVED');
+      driverSupport.reset();
+      await tester.pumpAndSettle();
+      expect(find.text('Reply to support'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('the ticket list shows a loading state before the first answer', (
+    tester,
+  ) async {
+    support.delay = const Duration(seconds: 1);
+    driverSupport.reset();
+    appRouter.go(AppRoutes.driverTickets);
+    await tester.pumpWidget(const StarterApp());
+    await tester.pump();
+    expect(find.text('Loading your tickets…'), findsOneWidget);
+    expect(find.text('No tickets found.'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Loading your tickets…'), findsNothing);
+    expect(find.text('No tickets found.'), findsOneWidget, reason: 'seed: false');
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Account support route, microphone, queue and chat history', (
     tester,
   ) async {

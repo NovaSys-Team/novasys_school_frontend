@@ -26,7 +26,13 @@ class _SupportChatPageState extends State<SupportChatPage> {
     if (previousCount != parentSupport.messages.length) {
       previousCount = parentSupport.messages.length;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && scroll.hasClients) {
+        // hasClients alone is not enough: the chat screen stays mounted under
+        // the ticket screens, and a ticket load now notifies this listener while
+        // this list is off screen and has never been laid out. Reading
+        // maxScrollExtent then throws, so the dimensions are checked too.
+        if (mounted &&
+            scroll.hasClients &&
+            scroll.position.hasContentDimensions) {
           scroll.animateTo(
             scroll.position.maxScrollExtent,
             duration: const Duration(milliseconds: 200),

@@ -3,10 +3,12 @@ import 'package:novasys_school_frontend/features/driver/controllers/driver_payme
 import 'package:novasys_school_frontend/features/driver/controllers/driver_support_controller.dart';
 import 'package:novasys_school_frontend/features/driver/models/driver_payment.dart';
 import 'package:novasys_school_frontend/features/driver/models/driver_support.dart';
+import 'package:novasys_school_frontend/features/driver/services/driver_support_api.dart';
 import 'package:novasys_school_frontend/features/parent/controllers/payment_controller.dart';
 import 'package:novasys_school_frontend/features/parent/controllers/support_controller.dart';
 
 import 'support/fake_driver_payment_api.dart';
+import 'support/fake_driver_support_api.dart';
 
 void main() {
   test(
@@ -110,11 +112,34 @@ void main() {
     expect(parentPayments.outstanding, parentBalance);
     expect(parentSupport.tickets.length, parentTickets);
   });
+  test('loads the driver\'s own tickets and maps the backend timeline', () async {
+    final api = FakeDriverSupportApi();
+    final c = DriverSupportController(api: api, delay: Duration.zero);
+    addTearDown(c.dispose);
+    await c.reload();
+
+    // Numbered by the backend, not by the app.
+    expect(c.tickets.map((t) => t.id).toList(), api.ticketNumbers);
+    final request = c.ticket('DS-1001')!;
+    expect(request.kind, DriverTicketKind.serviceRequest);
+    expect(request.topic, DriverHelpTopic.fitnessCertificate);
+    // The opening SYSTEM line plus the admin's reply.
+    expect(request.updates.length, 2);
+    expect(request.updates.first.status, TicketStatus.pending);
+    expect(request.status, TicketStatus.inProgress);
+    expect(
+      request.updates.last.text,
+      'Admin Kavindu: Your document is queued for review.',
+    );
+    expect(c.error, isNull);
+  });
   test(
-    'support validation, linked issues, status tracking and terminal states',
+    'support validation, linked issues and status tracking',
     () async {
-      final c = DriverSupportController(seed: false, delay: Duration.zero);
+      final api = FakeDriverSupportApi(seed: false);
+      final c = DriverSupportController(api: api, delay: Duration.zero);
       addTearDown(c.dispose);
+      await c.reload();
       final parentCount = parentSupport.tickets.length;
       await expectLater(
         c.submit(
@@ -125,6 +150,8 @@ void main() {
         ),
         throwsArgumentError,
       );
+      expect(api.openCalls, isEmpty);
+
       final ticket = (await c.submit(
         kind: DriverTicketKind.payoutIssue,
         topic: DriverHelpTopic.payouts,
@@ -132,28 +159,77 @@ void main() {
         description: 'Please review the October payout.',
         reference: 'PO-202610',
       ))!;
-      c.simulateReply(ticket.id, TicketStatus.inProgress);
-      c.simulateReply(ticket.id, TicketStatus.resolved);
+      expect(ticket.id, 'DS-1001');
+      expect(ticket.status, TicketStatus.pending);
+      expect(api.openCalls.single.toJson(), {
+        'kind': 'PAYOUT_ISSUE',
+        'subject': 'Missing payout',
+        'description': 'Please review the October payout.',
+        'topic': 'PAYOUTS',
+        'reference': 'PO-202610',
+      });
+      expect(api.openCalls.single.category, isNull, reason: 'a parent field');
+
+      // What the admin console does, now that the screen cannot fake it.
+      api.adminReply(ticket.id, 'We are checking the bank file.');
+      api.changeStatus(ticket.id, 'RESOLVED');
+      await c.reload();
+      // The opening line, the admin's reply, and the status change itself.
       expect(c.ticket(ticket.id)!.updates.length, 3);
-      c.simulateReply(ticket.id, TicketStatus.inProgress);
       expect(c.ticket(ticket.id)!.status, TicketStatus.resolved);
       expect(
         c.filtered('PO-202610', TicketStatus.resolved).single.id,
         ticket.id,
       );
+
       final request = (await c.submit(
         kind: DriverTicketKind.serviceRequest,
         topic: DriverHelpTopic.fitnessCertificate,
         subject: 'Certificate renewal',
         description: 'Please review the renewed certificate.',
       ))!;
-      c.simulateReply(request.id, TicketStatus.rejected);
+      api.changeStatus(request.id, 'REJECTED');
+      await c.reload();
       expect(c.ticket(request.id)!.status, TicketStatus.rejected);
       expect(parentSupport.tickets.length, parentCount);
     },
   );
+  test('a failed load leaves the screen empty with the error', () async {
+    final api = FakeDriverSupportApi()
+      ..failure = DriverSupportApiException(
+        'Please sign in again.',
+        statusCode: 401,
+      );
+    final c = DriverSupportController(api: api, delay: Duration.zero);
+    addTearDown(c.dispose);
+    await c.reload();
+    expect(c.tickets, isEmpty);
+    expect(c.error, 'Please sign in again.');
+    expect(c.isEmpty, isFalse, reason: 'a failure is not an empty inbox');
+  });
+  test('adds a message to a ticket and shows it on the timeline', () async {
+    final api = FakeDriverSupportApi();
+    final c = DriverSupportController(api: api, delay: Duration.zero);
+    addTearDown(c.dispose);
+    await c.reload();
+
+    expect(await c.reply('DS-1001', 'The new certificate is attached.'), isNull);
+    expect(
+      api.messageCalls.single.id,
+      1001,
+      reason: 'the row id, not the number',
+    );
+    final ticket = c.ticket('DS-1001')!;
+    expect(ticket.updates.length, 3);
+    expect(ticket.updates.last.text, 'The new certificate is attached.');
+    // A message of the driver's own does not change the status.
+    expect(ticket.status, TicketStatus.inProgress);
+  });
   test('assistant keeps history and provides payout, certificate and fallback answers', () async {
-    final c = DriverSupportController(seed: false, delay: Duration.zero);
+    final c = DriverSupportController(
+      api: FakeDriverSupportApi(seed: false),
+      delay: Duration.zero,
+    );
     addTearDown(c.dispose);
     await c.send('When is my payout?');
     expect(c.messages.last.text, contains('96,900'));
@@ -167,7 +243,7 @@ void main() {
   testWidgets('queue cancels, restarts, joins and disposes safely', (
     tester,
   ) async {
-    final c = DriverSupportController(seed: false);
+    final c = DriverSupportController(api: FakeDriverSupportApi(seed: false));
     c.joinQueue();
     await tester.pump(const Duration(seconds: 4));
     expect(c.queuePosition, 2);
