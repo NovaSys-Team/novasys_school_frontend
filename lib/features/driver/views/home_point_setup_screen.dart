@@ -5,74 +5,142 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/routes.dart';
+import '../controllers/home_point_controller.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../widgets/setup_page.dart';
 
-class HomePointSetupScreen extends StatelessWidget {
+class HomePointSetupScreen extends StatefulWidget {
   const HomePointSetupScreen({super.key});
 
+  @override
+  State<HomePointSetupScreen> createState() => _HomePointSetupScreenState();
+}
+
+class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
   static const _ink = Color(0xFF0F2A29);
   static const _border = Color(0xFFDCE5E3);
   static const _pinHeight = 52.0;
 
+  final MapController _map = MapController();
+
+  /// True only when fetching the saved point failed, so "Try again" reloads.
+  /// A failed save must not offer it: reloading could reset the pin the
+  /// driver just placed back to the default.
+  bool _loadFailed = false;
+
   @override
-  Widget build(BuildContext context) => SetupPage(
-    currentStep: 3,
-    title: 'Your home point',
-    nextLabel: 'Finish setup',
-    onBack: () {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(AppRoutes.driverSchoolsSetup);
-      }
-    },
-    onNext: () => _finish(context),
-    onFinishLater: () {
-      if (context.canPop()) context.pop();
-    },
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Where your van starts each morning and parks after the afternoon '
-          'trip. It’s used to plan your route and is never shown to parents.',
-          style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xFF4A5D5B)),
-        ),
-        const SizedBox(height: 16),
-        _map(),
-        const SizedBox(height: 16),
-        const Text(
-          'Address',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: _ink,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _border),
-          ),
-          child: Text(
-            profileSetup.homePoint.address,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: _ink,
+  void dispose() {
+    _map.dispose();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetch the saved point after the first frame so the controller does
+    // not notify listeners while the tree is still building.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    await homePointController.load();
+    if (!mounted) return;
+    setState(() => _loadFailed = homePointController.error != null);
+    _map.move(
+      LatLng(homePointController.latitude, homePointController.longitude),
+      15,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: homePointController,
+    builder: (context, _) {
+      final busy = homePointController.loading || homePointController.saving;
+      return SetupPage(
+        currentStep: 3,
+        title: 'Your home point',
+        nextLabel: homePointController.saving ? 'Saving…' : 'Finish setup',
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRoutes.driverSchoolsSetup);
+          }
+        },
+        onNext: busy ? null : () => _finish(context),
+        onFinishLater: () {
+          if (context.canPop()) context.pop();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Where your van starts each morning and parks after the '
+              'afternoon trip. It’s used to plan your route and is never '
+              'shown to parents.',
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: Color(0xFF4A5D5B),
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+            _mapBox(),
+            const SizedBox(height: 16),
+            const Text(
+              'Address',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _border),
+              ),
+              child: Text(
+                homePointController.address ??
+                    'Pin: ${homePointController.coordinatesLabel}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+              ),
+            ),
+            if (homePointController.error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                homePointController.error!,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFC0392B),
+                ),
+              ),
+              if (_loadFailed)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
+                ),
+            ],
+          ],
         ),
-      ],
-    ),
+      );
+    },
   );
 
   /// The pin is fixed over the centre; dragging moves the map under it.
-  Widget _map() => SizedBox(
+  Widget _mapBox() => SizedBox(
     height: 260,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
@@ -80,10 +148,11 @@ class HomePointSetupScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           FlutterMap(
+            mapController: _map,
             options: MapOptions(
               initialCenter: LatLng(
-                profileSetup.homePoint.latitude,
-                profileSetup.homePoint.longitude,
+                homePointController.latitude,
+                homePointController.longitude,
               ),
               initialZoom: 15,
               minZoom: 3,
@@ -94,7 +163,7 @@ class HomePointSetupScreen extends StatelessWidget {
               ),
               onPositionChanged: (camera, hasGesture) {
                 if (!hasGesture) return;
-                profileSetup.setHomePoint(
+                homePointController.moveTo(
                   camera.center.latitude,
                   camera.center.longitude,
                 );
@@ -147,6 +216,19 @@ class HomePointSetupScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (homePointController.loading)
+            const IgnorePointer(
+              child: ColoredBox(
+                color: Color(0x66FFFFFF),
+                child: Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     ),
@@ -163,8 +245,24 @@ class HomePointSetupScreen extends StatelessWidget {
 
   Future<void> _finish(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+
+    final saved = await homePointController.save();
+    if (!saved) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            homePointController.error ?? 'Could not save your home point.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final ok = await profileSetup.completeSetup();
     debugPrint('Profile setup complete!');
+    if (!mounted) return;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
