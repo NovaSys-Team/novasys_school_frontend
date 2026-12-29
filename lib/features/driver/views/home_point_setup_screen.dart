@@ -216,8 +216,11 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
               ),
             ),
           ),
-          if (homePointController.loading)
-            const IgnorePointer(
+          // While loading or saving, this overlay swallows touches: a drag now
+          // would be overwritten by the loaded point, or would leave the map
+          // showing a different spot from the one being saved.
+          if (homePointController.loading || homePointController.saving)
+            const AbsorbPointer(
               child: ColoredBox(
                 color: Color(0x66FFFFFF),
                 child: Center(
