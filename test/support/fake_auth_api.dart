@@ -166,15 +166,7 @@ class FakeAuthApi extends AuthApi {
     if (account == null || account.password != password) {
       throw AuthApiException('Invalid email or password', statusCode: 401);
     }
-    return LoginResult(
-      token: 'test-token-${account.id}',
-      id: account.id,
-      fullName: account.fullName,
-      email: account.email,
-      role: account.role,
-      // Like the backend: tokens last 24 hours.
-      expiresAt: DateTime.now().add(const Duration(hours: 24)),
-    );
+    return _signIn(account);
   }
 
   /// Google ID tokens this fake "Google" knows: token -> (email, name).
@@ -220,16 +212,7 @@ class FakeAuthApi extends AuthApi {
         statusCode: 403,
       );
     }
-    return GoogleLoggedIn(
-      LoginResult(
-        token: 'test-token-${account.id}',
-        id: account.id,
-        fullName: account.fullName,
-        email: account.email,
-        role: account.role,
-        expiresAt: DateTime.now().add(const Duration(hours: 24)),
-      ),
-    );
+    return GoogleLoggedIn(_signIn(account));
   }
 
   /// When set, GET /api/parent/me fails with this instead of answering:
@@ -239,14 +222,107 @@ class FakeAuthApi extends AuthApi {
   /// When set, GET /api/parent/me waits for it: a server that is very slow.
   Completer<void>? meGate;
 
+  // ---------- tokens: issuing, refreshing, revoking ----------
+
+  /// Access tokens this fake has handed out: token -> account id. A token of
+  /// the form `test-token-<id>` is accepted without being in here, so a test
+  /// can put one straight into storage.
+  final _accessTokens = <String, int>{};
+
+  /// Refresh tokens that still work: token -> account id. A rotated or
+  /// revoked one is removed, exactly as the backend revokes its row.
+  final _refreshTokens = <String, int>{};
+
+  /// How many times POST /api/auth/refresh was called. Lets a test prove that
+  /// calls failing together share a single refresh.
+  int refreshCalls = 0;
+
+  /// Refresh tokens passed to POST /api/auth/logout, in order.
+  final loggedOut = <String>[];
+
+  /// When set, POST /api/auth/refresh fails with this instead of answering.
+  AuthApiException? refreshError;
+
+  /// When set, POST /api/auth/refresh waits for it: a very slow server.
+  Completer<void>? refreshGate;
+
+  /// When set, POST /api/auth/logout fails with this.
+  AuthApiException? logoutError;
+
+  int _issued = 0;
+
+  /// Signs an account in: a 24-hour access token, like the backend, and a
+  /// 30-day refresh token.
+  LoginResult _signIn(_Account account) {
+    final tokens = _issueTokens(account.id, firstForAccount: true);
+    return LoginResult(
+      token: tokens.token,
+      id: account.id,
+      fullName: account.fullName,
+      email: account.email,
+      role: account.role,
+      expiresAt: tokens.expiresAt,
+      refreshToken: tokens.refreshToken,
+      refreshExpiresAt: tokens.refreshExpiresAt,
+    );
+  }
+
+  TokenPair _issueTokens(int accountId, {bool firstForAccount = false}) {
+    _issued++;
+    // The first token of a sign-in keeps the plain name the older tests
+    // already look for in storage; rotated ones get a suffix.
+    final token = firstForAccount
+        ? 'test-token-$accountId'
+        : 'test-token-$accountId-r$_issued';
+    final refreshToken = 'test-refresh-$accountId-$_issued';
+    _accessTokens[token] = accountId;
+    _refreshTokens[refreshToken] = accountId;
+    return TokenPair(
+      token: token,
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+      refreshToken: refreshToken,
+      refreshExpiresAt: DateTime.now().add(const Duration(days: 30)),
+    );
+  }
+
+  @override
+  Future<TokenPair> refresh(String refreshToken) async {
+    refreshCalls++;
+    await refreshGate?.future;
+    if (refreshError case final error?) throw error;
+    // Rotation: the token just used stops working, like the real backend.
+    final accountId = _refreshTokens.remove(refreshToken);
+    if (accountId == null) {
+      throw AuthApiException('Please sign in again.', statusCode: 401);
+    }
+    return _issueTokens(accountId);
+  }
+
+  @override
+  Future<void> logout(String refreshToken) async {
+    loggedOut.add(refreshToken);
+    if (logoutError case final error?) throw error;
+    _refreshTokens.remove(refreshToken);
+  }
+
+  /// True when this refresh token would still be accepted.
+  bool refreshTokenWorks(String refreshToken) =>
+      _refreshTokens.containsKey(refreshToken);
+
   @override
   Future<ParentProfile> me(String token) async {
     await meGate?.future;
     final error = meError;
     if (error != null) throw error;
-    final account = _accounts.values
-        .where((account) => token == 'test-token-${account.id}')
-        .firstOrNull;
+    final id =
+        _accessTokens[token] ??
+        _accounts.values
+            .where((account) => token == 'test-token-${account.id}')
+            .firstOrNull
+            ?.id;
+    final account = id == null
+        ? null
+        : _accounts.values.where((a) => a.id == id).firstOrNull;
     if (account == null) {
       throw AuthApiException('Unauthorized', statusCode: 401);
     }

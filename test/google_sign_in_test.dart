@@ -69,7 +69,12 @@ void main() {
     expect(storage.values['auth_token'], 'test-token-1');
     expect(
       storage.values.keys,
-      unorderedEquals(['auth_token', 'auth_token_expires_at']),
+      unorderedEquals([
+        'auth_token',
+        'auth_token_expires_at',
+        'auth_refresh_token',
+        'auth_refresh_token_expires_at',
+      ]),
     );
   });
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novasys_school_frontend/app/app.dart';
 import 'package:novasys_school_frontend/app/router.dart';
+import 'package:novasys_school_frontend/core/api/session_refresher.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
 import 'package:novasys_school_frontend/features/auth/services/auth_api.dart';
 
@@ -12,6 +13,8 @@ import 'support/fake_secure_storage.dart';
 
 const _tokenKey = 'auth_token';
 const _expiresAtKey = 'auth_token_expires_at';
+const _refreshKey = 'auth_refresh_token';
+const _refreshExpiresAtKey = 'auth_refresh_token_expires_at';
 const _password = 'long-password';
 
 void main() {
@@ -28,6 +31,9 @@ void main() {
     demoAuth
       ..api = backend
       ..reset();
+    // The refresher is shared by every screen, so it has its own handle on
+    // the backend: without this it would try a real HTTP call.
+    sessionRefresher.authApi = backend;
     appRouter.go(AppRoutes.root);
   });
 
@@ -51,20 +57,37 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Signing in saves only the token and its expiry', (tester) async {
+  testWidgets('Signing in saves only the tokens and their expiry', (
+    tester,
+  ) async {
     await signIn(tester);
 
     expect(find.text('Hi Demo Parent'), findsOneWidget);
-    expect(storage.values.keys, unorderedEquals([_tokenKey, _expiresAtKey]));
+    expect(
+      storage.values.keys,
+      unorderedEquals([
+        _tokenKey,
+        _expiresAtKey,
+        _refreshKey,
+        _refreshExpiresAtKey,
+      ]),
+    );
     expect(storage.values[_tokenKey], 'test-token-1');
     final expiresAt = DateTime.parse(storage.values[_expiresAtKey]!);
     expect(expiresAt.isAfter(DateTime.now()), isTrue);
+    // The refresh token outlives the access token: that is the point of it.
+    final refreshExpiresAt = DateTime.parse(
+      storage.values[_refreshExpiresAtKey]!,
+    );
+    expect(refreshExpiresAt.isAfter(expiresAt), isTrue);
     for (final value in storage.values.values) {
       expect(value, isNot(contains(_password)));
     }
   });
 
   testWidgets('A saved, valid token opens home straight away', (tester) async {
+    // Saved with no refresh token on purpose: this is a sign-in from before
+    // refresh tokens existed, and it must still open home as it always did.
     storage.values[_tokenKey] = 'test-token-1';
     storage.values[_expiresAtKey] = DateTime.now()
         .add(const Duration(hours: 5))
@@ -117,6 +140,11 @@ void main() {
         .add(const Duration(hours: 5))
         .toUtc()
         .toIso8601String();
+    storage.values[_refreshKey] = 'test-refresh-1-saved';
+    storage.values[_refreshExpiresAtKey] = DateTime.now()
+        .add(const Duration(days: 30))
+        .toUtc()
+        .toIso8601String();
   }
 
   testWidgets('A token the backend forbids (403) is deleted too', (
@@ -148,7 +176,7 @@ void main() {
     expect(demoAuth.hasSession, isTrue);
     expect(demoAuth.token, 'test-token-1');
     expect(storage.values[_tokenKey], 'test-token-1');
-    expect(storage.values, hasLength(2));
+    expect(storage.values, hasLength(4));
   });
 
   testWidgets('A server error (500) also keeps the token', (tester) async {
@@ -186,13 +214,13 @@ void main() {
     expect(find.text('Safe rides to school, every day'), findsOneWidget);
   });
 
-  testWidgets('Signing out deletes the saved token', (tester) async {
+  testWidgets('Signing out deletes the saved tokens', (tester) async {
     await signIn(tester);
     expect(storage.values, isNotEmpty);
 
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
-    final signOut = find.text('End demo session');
+    final signOut = find.text('Log out');
     await tester.ensureVisible(signOut);
     await tester.tap(signOut);
     await tester.pumpAndSettle();
