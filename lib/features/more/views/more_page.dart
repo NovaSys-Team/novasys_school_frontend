@@ -40,12 +40,16 @@ class MorePage extends StatelessWidget {
       ),
       const SizedBox(height: 24),
       OutlinedButton.icon(
-        onPressed: () {
-          demoAuth.signOut();
-          context.go(AppRoutes.welcome);
+        onPressed: () async {
+          // Read the router before awaiting: signing out now also asks the
+          // backend to revoke this device's refresh token, and the context
+          // must not be used across that gap.
+          final router = GoRouter.of(context);
+          await demoAuth.signOut();
+          router.go(AppRoutes.welcome);
         },
         icon: const Icon(Icons.logout),
-        label: const Text('End demo session'),
+        label: const Text('Log out'),
       ),
     ],
   );

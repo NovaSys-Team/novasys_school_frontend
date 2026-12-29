@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_config.dart';
-import '../../auth/services/token_store.dart';
+import '../../../core/api/authenticated_client.dart';
 
 /// Calls the backend's parent student endpoints - the parent's own children.
 ///
@@ -10,30 +10,21 @@ import '../../auth/services/token_store.dart';
 /// message (for example "That child was not found."), so the UI can show it.
 ///
 /// Every endpoint here sits under /api/parent and needs a PARENT login token.
-/// The token is read from [TokenStore] for each call, so a parent who signs
+/// The token is attached by [AuthenticatedClient], which also renews it and
+/// sends the call again when the backend reports it has run out, so a long
+/// gap between screens never shows the parent an error. A parent who signs
 /// out stops being able to read anything.
 ///
 /// Built to match lib/features/parent/services/payment_api.dart: same helpers,
-/// same error type, same shape, so the two read as one piece of work.
+/// same error type, same shape, so the two read as one piece of work. Those
+/// other clients are not on the shared client yet and still attach the token
+/// themselves; moving them is a separate change, agreed with their owners.
 class StudentApi {
-  StudentApi({Dio? dio, TokenStore? tokenStore})
-    : _tokenStore = tokenStore ?? TokenStore(),
-      _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              baseUrl: ApiConfig.baseUrl,
-              connectTimeout: const Duration(seconds: 10),
-              receiveTimeout: const Duration(seconds: 20),
-              contentType: Headers.jsonContentType,
-              responseType: ResponseType.json,
-            ),
-          );
+  StudentApi({Dio? dio}) : _dio = dio ?? authenticatedClient.dio;
 
   static const _path = '/api/parent/students';
 
   final Dio _dio;
-  final TokenStore _tokenStore;
 
   /// GET /api/parent/students
   ///
@@ -41,7 +32,7 @@ class StudentApi {
   /// parent has removed is not returned at all.
   Future<List<Child>> children() async {
     final rows = await _sendForList(
-      (options) => _dio.get<Object?>(_path, options: options),
+      () => _dio.get<Object?>(_path),
     );
     return rows.map(Child.fromJson).toList();
   }
@@ -52,7 +43,7 @@ class StudentApi {
   /// does not exist, so this never confirms that an id is real.
   Future<Child> child(int id) async {
     final data = await _sendForMap(
-      (options) => _dio.get<Object?>('$_path/$id', options: options),
+      () => _dio.get<Object?>('$_path/$id'),
     );
     return Child.fromJson(data);
   }
@@ -63,8 +54,7 @@ class StudentApi {
   /// the app cannot add a child to somebody else.
   Future<Child> add(ChildDetails details) async {
     final data = await _sendForMap(
-      (options) =>
-          _dio.post<Object?>(_path, data: details.toJson(), options: options),
+      () => _dio.post<Object?>(_path, data: details.toJson()),
     );
     return Child.fromJson(data);
   }
@@ -72,11 +62,7 @@ class StudentApi {
   /// PUT /api/parent/students/{id}
   Future<Child> edit(int id, ChildDetails details) async {
     final data = await _sendForMap(
-      (options) => _dio.put<Object?>(
-        '$_path/$id',
-        data: details.toJson(),
-        options: options,
-      ),
+      () => _dio.put<Object?>('$_path/$id', data: details.toJson()),
     );
     return Child.fromJson(data);
   }
@@ -87,12 +73,12 @@ class StudentApi {
   /// past invoices still point at it. The child simply stops being returned
   /// by [children].
   Future<void> remove(int id) async {
-    await _reply((options) => _dio.delete<Object?>('$_path/$id', options: options));
+    await _reply(() => _dio.delete<Object?>('$_path/$id'));
   }
 
   /// Runs one call and returns the reply's "data" object.
   Future<Map<String, dynamic>> _sendForMap(
-    Future<Response<Object?>> Function(Options options) call,
+    Future<Response<Object?>> Function() call,
   ) async {
     final data = (await _reply(call))['data'];
     return data is Map<String, dynamic> ? data : const {};
@@ -100,7 +86,7 @@ class StudentApi {
 
   /// Runs one call and returns the reply's "data" list.
   Future<List<Map<String, dynamic>>> _sendForList(
-    Future<Response<Object?>> Function(Options options) call,
+    Future<Response<Object?>> Function() call,
   ) async {
     final data = (await _reply(call))['data'];
     if (data is! List) return const [];
@@ -110,21 +96,19 @@ class StudentApi {
     ];
   }
 
-  /// Runs one call with the login token attached and returns the whole
-  /// successful reply, or throws a [StudentApiException].
+  /// Runs one call and returns the whole successful reply, or throws a
+  /// [StudentApiException].
+  ///
+  /// The login token is attached by [AuthenticatedClient], which also answers
+  /// a 401 by renewing the sign-in and sending the call again once. With no
+  /// saved sign-in at all it refuses the call there, with the same 401 and
+  /// the same "Please sign in again." message this used to raise itself.
   Future<Map<String, dynamic>> _reply(
-    Future<Response<Object?>> Function(Options options) call,
+    Future<Response<Object?>> Function() call,
   ) async {
-    final session = await _tokenStore.read();
-    if (session == null) {
-      throw StudentApiException('Please sign in again.', statusCode: 401);
-    }
-
     final Response<Object?> response;
     try {
-      response = await call(
-        Options(headers: {'Authorization': 'Bearer ${session.token}'}),
-      );
+      response = await call();
     } on DioException catch (error) {
       final reply = error.response;
       if (reply == null) {
