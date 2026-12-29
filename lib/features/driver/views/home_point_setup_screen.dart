@@ -141,7 +141,7 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
 
   /// The pin is fixed over the centre; dragging moves the map under it.
   Widget _mapBox() => SizedBox(
-    height: 260,
+    height: 380,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Stack(
@@ -170,6 +170,10 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
               },
             ),
             children: [
+              // Standard OpenStreetMap tiles: fine for light development use
+              // under the OSM tile policy. Keyless alternatives were checked:
+              // CARTO now needs an API key and OSM France blocks flutter_map.
+              // For production, switch to a keyed provider such as MapTiler.
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.novasys_school_frontend',
@@ -216,6 +220,17 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
               ),
             ),
           ),
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: Column(
+              children: [
+                _zoomButton(Icons.add, 'Zoom in', 1),
+                const SizedBox(height: 8),
+                _zoomButton(Icons.remove, 'Zoom out', -1),
+              ],
+            ),
+          ),
           // While loading or saving, this overlay swallows touches: a drag now
           // would be overwritten by the loaded point, or would leave the map
           // showing a different spot from the one being saved.
@@ -234,6 +249,21 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
             ),
         ],
       ),
+    ),
+  );
+
+  /// A round +/- button. Zooming keeps the centre, so the pin stays put.
+  Widget _zoomButton(IconData icon, String tooltip, double step) => Material(
+    color: Colors.white,
+    shape: const CircleBorder(),
+    elevation: 2,
+    child: IconButton(
+      icon: Icon(icon, color: _ink),
+      tooltip: tooltip,
+      onPressed: () {
+        final camera = _map.camera;
+        _map.move(camera.center, (camera.zoom + step).clamp(3, 19));
+      },
     ),
   );
 
