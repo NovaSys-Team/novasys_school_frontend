@@ -33,7 +33,7 @@ class MorePage extends StatelessWidget {
         leading: Icon(Icons.info_outline),
         title: Text('About this prototype'),
         subtitle: Text(
-          'Neutral wireframes for team development. No real authentication, tracking, or payments.',
+          'Neutral wireframes for team development. No real tracking or payments.',
         ),
       ),
       ListTile(
