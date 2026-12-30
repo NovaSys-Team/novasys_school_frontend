@@ -64,11 +64,17 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
         ? 'Today ${submitted.hour.toString().padLeft(2, '0')}:${submitted.minute.toString().padLeft(2, '0')}'
         : 'Today 09:12';
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    // Pulling down does the same as "Check status again", which is the
+    // gesture a driver waiting on a decision reaches for first.
+    return RefreshIndicator(
+      onRefresh: () => _refreshAndRoute(context),
+      child: SingleChildScrollView(
+        // Always scrollable, or the pull does nothing on a short screen.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           const TopUserBar(),
           const SizedBox(height: 14),
           _buildBanner(timeStr),
@@ -93,7 +99,8 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           const SizedBox(height: 18),
           _buildDemoActions(context),
           const SizedBox(height: 14),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -127,15 +134,11 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        // The queue position and the average review time were invented
+        // numbers, the same for every driver. The backend does not report
+        // either, so only the time they actually submitted is shown.
         Row(
           children: [
-            _statColumn(
-              'QUEUE',
-              '#${verificationController.queuePosition} of ${verificationController.queueTotal}',
-            ),
-            const SizedBox(width: 24),
-            _statColumn('AVG REVIEW', '~4 hours'),
-            const SizedBox(width: 24),
             _statColumn('SUBMITTED', timeStr),
           ],
         ),
@@ -191,7 +194,8 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           'Admin opens your documents, usually within 1 working day.',
         ),
         const SizedBox(height: 12),
-        _stepRow('2', 'You get a push notification with the decision.'),
+        // No push notifications exist yet, so do not promise one.
+        _stepRow('2', 'Check back here to see the decision.'),
         const SizedBox(height: 12),
         _stepRow(
           '3',

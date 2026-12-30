@@ -13,12 +13,13 @@ import 'package:novasys_school_frontend/features/driver/views/driver_support_pag
 
 import 'support/fake_driver_payment_api.dart';
 import 'support/fake_driver_support_api.dart';
+import 'support/sign_in.dart';
 
 void main() {
   late FakeDriverSupportApi support;
   setUp(() async {
     demoAuth.reset();
-    demoAuth.demoLogin(appRouter, ProfileRole.driver);
+    await signInAs(ProfileRole.driver);
     await useFakeDriverPayments();
     support = await useFakeDriverSupport(seed: false);
   });

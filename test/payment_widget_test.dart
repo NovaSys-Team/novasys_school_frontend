@@ -9,11 +9,12 @@ import 'package:novasys_school_frontend/features/parent/views/payments_page.dart
 import 'package:novasys_school_frontend/features/parent/widgets/payment_widgets.dart';
 
 import 'support/fake_payment_api.dart';
+import 'support/sign_in.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     demoAuth.reset();
-    demoAuth.demoLogin(appRouter, ProfileRole.parent);
+    await signInAs(ProfileRole.parent);
   });
   tearDown(demoAuth.reset);
 

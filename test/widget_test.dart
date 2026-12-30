@@ -110,7 +110,7 @@ void main() {
     expect(find.text('Sanuli dropped at home'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
-    await tapText(tester, 'End demo session');
+    await tapText(tester, 'Log out');
     expect(find.text('Safe rides to school, every day'), findsOneWidget);
     expect(demoAuth.email, isEmpty);
     expect(storage.values, isEmpty);

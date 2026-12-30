@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../controllers/verification_controller.dart';
@@ -26,10 +27,18 @@ class UploadDocumentSheet extends StatelessWidget {
         imageQuality: 85,
         maxWidth: 2000,
       );
-    } catch (_) {
-      file = null;
+    } on PlatformException catch (e) {
+      // Swallowing this made a refused camera or gallery permission look
+      // exactly like the driver changing their mind, so nothing happened
+      // and nothing explained why.
+      navigator.pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_pickerMessage(e))));
+      return;
     }
     if (file == null) {
+      // Genuinely cancelled: say nothing.
       navigator.pop();
       return;
     }
@@ -46,6 +55,16 @@ class UploadDocumentSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// Turns a picker failure into something a driver can act on. The codes are
+  /// the ones image_picker reports on Android and iOS.
+  static String _pickerMessage(PlatformException e) => switch (e.code) {
+    'camera_access_denied' =>
+      'NovaSys needs camera access. Turn it on in your phone settings.',
+    'photo_access_denied' =>
+      'NovaSys needs access to your photos. Turn it on in your phone settings.',
+    _ => 'Could not open that. Please try again.',
+  };
 
   void _pdfComingSoon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -134,7 +153,9 @@ class UploadDocumentSheet extends StatelessWidget {
             iconColor: const Color(0xFF5A3DD4),
             icon: Icons.image_outlined,
             title: 'Choose from gallery',
-            subtitle: 'JPG or PNG, up to 10 MB each',
+            // 5 MB, matching UploadRules.MAX_BYTES on the backend. Promising
+            // 10 MB here only meant the upload was refused after the wait.
+            subtitle: 'JPG or PNG, up to 5 MB each',
             onTap: () => _pickAndUpload(context, ImageSource.gallery),
           ),
           const SizedBox(height: 14),
@@ -143,7 +164,7 @@ class UploadDocumentSheet extends StatelessWidget {
             iconColor: const Color(0xFFC94A28),
             icon: Icons.description_outlined,
             title: 'Choose a PDF file',
-            subtitle: 'Up to 10 MB',
+            subtitle: 'Up to 5 MB',
             onTap: () => _pdfComingSoon(context),
           ),
           const SizedBox(height: 14),
@@ -160,8 +181,11 @@ class UploadDocumentSheet extends StatelessWidget {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
+                    // Says only what is true. The files are not encrypted at
+                    // rest, so do not tell the driver they are.
                     'Make sure all four corners are visible and text is '
-                    'readable. Files are encrypted and only visible to the admin.',
+                    'readable. Only you and the admin reviewing your account '
+                    'can open these files.',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,

@@ -76,8 +76,13 @@ class VerificationController extends ChangeNotifier {
   int get totalDocs => _docs.length;
   bool get allDone => doneCount == totalDocs;
   int get rejectedCount => _docs.where((d) => d.rejected).length;
-  bool get allRejectedFixed =>
-      _docs.every((d) => !d.rejected || (d.rejected && d.done));
+  /// True once every document the admin rejected has actually been replaced.
+  ///
+  /// A rejected document keeps its old file, so [allDone] stays true the
+  /// whole time and cannot answer this: the old test allowed a resubmission
+  /// that sent the admin back the very file they had just turned down.
+  /// uploadDocument clears `rejected` once the replacement is stored.
+  bool get allRejectedFixed => allDone && _docs.every((d) => !d.rejected);
 
   void setVehicleType(VehicleType v) {
     if (v == vehicleType) return;

@@ -335,34 +335,13 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                                   ),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE5F6EC),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.check_circle,
-                                      size: 14,
-                                      color: Color(0xFF157A40),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Verified',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF157A40),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              // "Verified" was shown whatever the state, even
+                              // with every bank field empty. Nothing verifies
+                              // a bank account yet, so report whether the
+                              // details have been filled in at all.
+                              _bankBadge(
+                                _accountNumber.text.trim().isNotEmpty &&
+                                    _bankName.text.trim().isNotEmpty,
                               ),
                             ],
                           ),
@@ -479,9 +458,15 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                     // Skip link
                     Center(
                       child: GestureDetector(
+                        // Going back only works when there is something to go
+                        // back to. Opened directly, canPop is false and this
+                        // did nothing at all, so send the driver somewhere
+                        // definite instead.
                         onTap: () {
                           if (context.canPop()) {
                             context.pop();
+                          } else {
+                            context.go(AppRoutes.driverVerifyApproved);
                           }
                         },
                         child: const Text(
@@ -501,6 +486,35 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
           );
         },
       ),
+    ),
+  );
+
+  /// Says whether the bank details have been entered. Deliberately not
+  /// "Verified": nothing checks these against the bank.
+  Widget _bankBadge(bool filled) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: filled ? const Color(0xFFE5F6EC) : const Color(0xFFF0F3F2),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          filled ? Icons.check_circle : Icons.info_outline,
+          size: 14,
+          color: filled ? const Color(0xFF157A40) : const Color(0xFF5E6F6D),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          filled ? 'Saved' : 'Not added yet',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: filled ? const Color(0xFF157A40) : const Color(0xFF5E6F6D),
+          ),
+        ),
+      ],
     ),
   );
 }

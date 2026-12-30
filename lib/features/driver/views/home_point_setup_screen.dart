@@ -551,16 +551,15 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
     }
 
     final ok = await profileSetup.completeSetup();
-    debugPrint('Profile setup complete!');
     if (!mounted) return;
     messenger.hideCurrentSnackBar();
+    if (ok) {
+      if (context.mounted) context.go(AppRoutes.driverHome);
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          ok
-              ? 'Setup complete! Driver home coming soon.'
-              : profileSetup.error ?? 'Could not mark setup complete.',
-        ),
+        content: Text(profileSetup.error ?? 'Could not mark setup complete.'),
       ),
     );
   }

@@ -5,6 +5,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../app/messenger.dart';
 import '../../../app/routes.dart';
+import '../../../core/api/session_refresher.dart';
+import '../../driver/controllers/verification_controller.dart';
+import '../../driver/models/verification.dart';
 import '../models/email_verification.dart';
 import '../services/auth_api.dart';
 import '../services/google_auth.dart';
@@ -13,11 +16,23 @@ import '../services/token_store.dart';
 /// State for the authentication UI. Sign-in and sign-up call the real
 /// backend through [AuthApi]. A parent's login token is also saved in secure
 /// storage ([TokenStore]) so the app stays signed in after it is closed.
+///
+/// The access token lasts 24 hours, so the saved sign-in also carries a
+/// refresh token. When the access token has run out, the sign-in is renewed
+/// instead of the parent being sent back to the sign-in screen - at start-up
+/// by [restoreSession], and mid-use by [SessionRefresher] from whichever API
+/// call hit the 401.
 class DemoAuthController extends ChangeNotifier {
   DemoAuthController({AuthApi? api, TokenStore? tokenStore, GoogleAuth? google})
     : _api = api ?? AuthApi(),
       _tokenStore = tokenStore ?? TokenStore(),
-      _google = google ?? GoogleAuth();
+      _google = google ?? GoogleAuth() {
+    // A refresh can be started by any screen's API call, not just by this
+    // controller, so follow what the shared refresher does to the session.
+    sessionRefresher
+      ..onRefreshed = _applyRefreshedToken
+      ..onSignedOut = _endSessionAfterRefusedRefresh;
+  }
 
   AuthApi _api;
   TokenStore _tokenStore;
@@ -61,20 +76,10 @@ class DemoAuthController extends ChangeNotifier {
       : role == ProfileRole.parent
       ? AppRoutes.home
       : canAccessDriver
-      ? AppRoutes.driverVerifyDocuments
+      ? (verificationController.status == VerificationStatus.approved
+            ? AppRoutes.driverHome
+            : AppRoutes.driverVerifyDocuments)
       : AppRoutes.driverUnavailable;
-
-  void demoLogin(GoRouter router, ProfileRole selectedRole) {
-    if (!kDebugMode) return;
-    email = '${selectedRole.name}@example.test';
-    name = selectedRole == ProfileRole.parent ? 'Demo Parent' : 'Demo Driver';
-    mobile = '';
-    photo = null;
-    role = selectedRole;
-    _hasSession = true;
-    notifyListeners();
-    router.go(landingRoute);
-  }
 
   /// Asks the backend to email a code, then opens "Check your email".
   /// Returns an error message for the UI, or null when it worked.
@@ -219,7 +224,12 @@ class DemoAuthController extends ChangeNotifier {
     // Drivers are not saved: GET /api/parent/me is the only "who am I"
     // check there is, so a saved driver token could not be checked at start.
     if (login.expiresAt case final expiresAt?) {
-      await _saveToken(login.token, expiresAt);
+      await _saveToken(
+        login.token,
+        expiresAt,
+        refreshToken: login.refreshToken,
+        refreshExpiresAt: login.refreshExpiresAt,
+      );
     }
     _applySession(
       token: login.token,
@@ -249,6 +259,11 @@ class DemoAuthController extends ChangeNotifier {
   /// How long the start-up check waits for the server before giving up.
   static const startupCheckTimeout = Duration(seconds: 3);
 
+  /// Shown when a renewal is refused while the parent is using the app, so
+  /// they are told why the screen went back to sign-in.
+  static const sessionEndedNotice =
+      'Your session has ended. Please sign in again.';
+
   /// Shown when the app opens with a saved sign-in but no server.
   static const offlineNotice =
       "Can't reach the NovaSys server. You're still signed in, "
@@ -272,14 +287,34 @@ class DemoAuthController extends ChangeNotifier {
       return (route: AppRoutes.welcome, notice: null);
     }
     if (saved == null) return (route: AppRoutes.welcome, notice: null);
+
+    var token = saved.token;
     if (saved.isExpiredAt(DateTime.now())) {
-      await _forgetToken();
-      return (route: AppRoutes.login, notice: null);
+      // The usual case after a day away: the access token has run out, but
+      // the refresh token has not. Renewing it here is what keeps the parent
+      // out of the sign-in screen the next morning.
+      if (!saved.canRefreshAt(DateTime.now())) {
+        await _forgetToken();
+        return (route: AppRoutes.login, notice: null);
+      }
+      final renewed = await sessionRefresher.refresh().timeout(
+        startupCheckTimeout,
+        onTimeout: () => null,
+      );
+      if (renewed == null) {
+        // Refused, or the server could not be reached. Either way there is no
+        // token to work with, so ask for the password. A refused refresh has
+        // already deleted the saved sign-in; this clears a kept one too.
+        await _forgetToken();
+        return (route: AppRoutes.login, notice: null);
+      }
+      token = renewed;
     }
+
     photo = null;
     final ParentProfile profile;
     try {
-      profile = await _api.me(saved.token).timeout(startupCheckTimeout);
+      profile = await _api.me(token).timeout(startupCheckTimeout);
     } catch (error) {
       if (error is AuthApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
@@ -291,7 +326,7 @@ class DemoAuthController extends ChangeNotifier {
       // the token and let the parent in; the details load next time.
       debugPrint('Could not check the saved sign-in: $error');
       _applySession(
-        token: saved.token,
+        token: token,
         fullName: '',
         userEmail: '',
         phone: '',
@@ -300,7 +335,7 @@ class DemoAuthController extends ChangeNotifier {
       return (route: landingRoute, notice: offlineNotice);
     }
     _applySession(
-      token: saved.token,
+      token: token,
       fullName: profile.fullName,
       userEmail: profile.email,
       phone: profile.phone ?? '',
@@ -309,17 +344,70 @@ class DemoAuthController extends ChangeNotifier {
     return (route: landingRoute, notice: null);
   }
 
-  /// Signs out: ends the session and deletes the saved token.
+  /// Signs out: tells the backend to revoke this device's refresh token,
+  /// then ends the session and deletes the saved tokens.
+  ///
+  /// Revoking is what makes signing out mean something on the server: without
+  /// it, deleting the tokens here only hides them, and anyone holding a copy
+  /// could carry on using them. Other devices stay signed in.
+  ///
+  /// The local part happens even when the server cannot be reached, because a
+  /// parent who taps Log out must end up signed out of this phone either way.
+  /// The refresh token then stays valid on the server until it expires, which
+  /// is the honest trade-off for not stranding them on a signed-in screen.
   Future<void> signOut() async {
+    await _revokeRefreshToken();
     reset();
     await _forgetToken();
   }
 
+  Future<void> _revokeRefreshToken() async {
+    final String? refreshToken;
+    try {
+      refreshToken = (await _tokenStore.read())?.refreshToken;
+    } on Exception catch (error) {
+      debugPrint('Could not read the saved sign-in to sign out: $error');
+      return;
+    }
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    try {
+      await _api.logout(refreshToken);
+    } on AuthApiException catch (error) {
+      debugPrint('Could not tell the server to sign out: ${error.message}');
+    }
+  }
+
+  /// Keeps the token held in memory in step with a renewal made elsewhere.
+  void _applyRefreshedToken(String token) {
+    if (!_hasSession) return;
+    _token = token;
+  }
+
+  /// Runs when a refresh token is refused: the saved sign-in is already gone,
+  /// so end the session in memory too and let the router show sign-in.
+  Future<void> _endSessionAfterRefusedRefresh() async {
+    if (!_hasSession) return;
+    reset();
+    appMessenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(sessionEndedNotice)));
+  }
+
   /// Saving is best effort: if secure storage fails, this session still
   /// works; the app just asks to sign in again next time.
-  Future<void> _saveToken(String token, DateTime expiresAt) async {
+  Future<void> _saveToken(
+    String token,
+    DateTime expiresAt, {
+    String? refreshToken,
+    DateTime? refreshExpiresAt,
+  }) async {
     try {
-      await _tokenStore.save(token: token, expiresAt: expiresAt);
+      await _tokenStore.save(
+        token: token,
+        expiresAt: expiresAt,
+        refreshToken: refreshToken,
+        refreshExpiresAt: refreshExpiresAt,
+      );
     } on Exception catch (error) {
       debugPrint('Could not save the sign-in: $error');
     }

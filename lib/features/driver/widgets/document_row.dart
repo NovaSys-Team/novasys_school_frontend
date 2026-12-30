@@ -83,20 +83,20 @@ class DocumentRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                doc.rejected && !doc.done
+                doc.rejected
                     ? 'Rejected · please re-upload'
                     : doc.meta,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  color: doc.rejected && !doc.done ? _rejectedColor : _muted,
+                  color: doc.rejected ? _rejectedColor : _muted,
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        if (doc.done)
+        if (doc.done && !doc.rejected)
           const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -116,7 +116,7 @@ class DocumentRow extends StatelessWidget {
           ElevatedButton(
             onPressed: onUpload,
             style: ElevatedButton.styleFrom(
-              backgroundColor: _teal,
+              backgroundColor: doc.rejected ? _rejectedColor : _teal,
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
@@ -124,14 +124,17 @@ class DocumentRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.arrow_upward, size: 14),
-                SizedBox(width: 6),
+                const Icon(Icons.arrow_upward, size: 14),
+                const SizedBox(width: 6),
                 Text(
-                  'Upload',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  doc.rejected ? 'Re-upload' : 'Upload',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
