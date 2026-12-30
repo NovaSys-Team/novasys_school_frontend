@@ -127,15 +127,11 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        // The queue position and the average review time were invented
+        // numbers, the same for every driver. The backend does not report
+        // either, so only the time they actually submitted is shown.
         Row(
           children: [
-            _statColumn(
-              'QUEUE',
-              '#${verificationController.queuePosition} of ${verificationController.queueTotal}',
-            ),
-            const SizedBox(width: 24),
-            _statColumn('AVG REVIEW', '~4 hours'),
-            const SizedBox(width: 24),
             _statColumn('SUBMITTED', timeStr),
           ],
         ),
@@ -191,7 +187,8 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           'Admin opens your documents, usually within 1 working day.',
         ),
         const SizedBox(height: 12),
-        _stepRow('2', 'You get a push notification with the decision.'),
+        // No push notifications exist yet, so do not promise one.
+        _stepRow('2', 'Check back here to see the decision.'),
         const SizedBox(height: 12),
         _stepRow(
           '3',

@@ -128,7 +128,9 @@ class _VerifyApprovedScreenState extends State<VerifyApprovedScreen> {
     child: Column(
       children: [
         const Text(
-          'Trips, requests and earnings unlock after admin approval.',
+          // This screen is only shown to a driver who is already approved,
+          // so it used to tell them to wait for something that had happened.
+          'Finish these steps to start receiving transport requests.',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w400,
