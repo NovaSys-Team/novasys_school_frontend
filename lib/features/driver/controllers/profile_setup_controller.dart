@@ -6,10 +6,9 @@ import '../models/profile_setup.dart';
 import '../services/driver_api.dart';
 
 /// Single controller for the four setup wizard steps (profile, vehicle,
-/// pricing, schools/areas) plus the home-point map step. State the UI
-/// reads from ([profile], [vehicle], [pricing], [route], [homePoint]) is
-/// updated from the backend by the `fetch*` methods and sent back by the
-/// `save*` / `upload*` / `add*` / `remove*` methods.
+/// pricing, schools/areas). State the UI reads from ([profile], [vehicle],
+/// [pricing], [route]) is updated from the backend by the `fetch*` methods
+/// and sent back by the `save*` / `upload*` / `add*` / `remove*` methods.
 class ProfileSetupController extends ChangeNotifier {
   ProfileSetupController({DriverApi? api, String? Function()? tokenProvider})
     : _api = api ?? DriverApi(),
@@ -28,7 +27,6 @@ class ProfileSetupController extends ChangeNotifier {
   VehicleSetup vehicle = const VehicleSetup();
   PricingSetup pricing = const PricingSetup();
   RouteSetup route = const RouteSetup();
-  HomePointSetup homePoint = const HomePointSetup();
   DriverSetupStatus? setupStatus;
   bool setupComplete = false;
 
@@ -363,17 +361,6 @@ class ProfileSetupController extends ChangeNotifier {
     setupStatus = await _api.completeSetup(token);
     setupComplete = setupStatus!.setupCompleted;
   });
-
-  // ── Home point: UI-only for now; no backend endpoint yet. ─────────
-
-  void setHomePoint(double latitude, double longitude) {
-    homePoint = HomePointSetup(
-      latitude: latitude,
-      longitude: longitude,
-      address: homePoint.address,
-    );
-    notifyListeners();
-  }
 
   // ── Internals ─────────────────────────────────────────────────────
 

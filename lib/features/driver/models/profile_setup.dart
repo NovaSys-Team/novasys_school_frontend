@@ -141,14 +141,3 @@ class RouteSetup {
   final String startPoint;
 }
 
-class HomePointSetup {
-  const HomePointSetup({
-    this.latitude = 6.9067,
-    this.longitude = 79.8947,
-    this.address = '18 Obeysekara Rd, Rajagiriya',
-  });
-
-  final double latitude;
-  final double longitude;
-  final String address;
-}
