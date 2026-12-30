@@ -34,6 +34,9 @@ import '../features/parent/views/support_page.dart';
 import '../features/parent/views/support_ticket_page.dart';
 import '../features/parent/views/support_chat_page.dart';
 import '../features/driver/routes.dart';
+import '../features/driver/views/driver_home_screen.dart';
+import '../features/driver/views/driver_requests_placeholder.dart';
+import '../features/driver/views/driver_shell.dart';
 import 'routes.dart';
 import 'shell.dart';
 
@@ -211,6 +214,20 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.attendance,
       builder: (context, state) => const AttendancePage(),
+    ),
+    ShellRoute(
+      builder: (context, state, child) =>
+          DriverShell(location: state.uri.path, child: child),
+      routes: [
+        GoRoute(
+          path: AppRoutes.driverHome,
+          builder: (context, state) => const DriverHomeScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.driverRequests,
+          builder: (context, state) => const DriverRequestsPlaceholder(),
+        ),
+      ],
     ),
     ShellRoute(
       builder: (context, state, child) =>
