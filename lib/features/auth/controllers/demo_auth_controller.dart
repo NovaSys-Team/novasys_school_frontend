@@ -81,18 +81,6 @@ class DemoAuthController extends ChangeNotifier {
             : AppRoutes.driverVerifyDocuments)
       : AppRoutes.driverUnavailable;
 
-  void demoLogin(GoRouter router, ProfileRole selectedRole) {
-    if (!kDebugMode) return;
-    email = '${selectedRole.name}@example.test';
-    name = selectedRole == ProfileRole.parent ? 'Demo Parent' : 'Demo Driver';
-    mobile = '';
-    photo = null;
-    role = selectedRole;
-    _hasSession = true;
-    notifyListeners();
-    router.go(landingRoute);
-  }
-
   /// Asks the backend to email a code, then opens "Check your email".
   /// Returns an error message for the UI, or null when it worked.
   Future<String?> startRegistration(

@@ -12,6 +12,8 @@ import 'package:novasys_school_frontend/features/parent/models/driver_search.dar
 import 'package:novasys_school_frontend/features/parent/views/absence_recorded_page.dart';
 import 'package:novasys_school_frontend/features/parent/widgets/driver_search_widgets.dart';
 
+import 'support/sign_in.dart';
+
 void main() {
   const details = SeatRequestDetails(
     childName: 'Amani',
@@ -141,7 +143,7 @@ void main() {
       addTearDown(demoAuth.reset);
       appRouter.go(AppRoutes.welcome);
       await tester.pumpWidget(const StarterApp());
-      demoAuth.demoLogin(appRouter, ProfileRole.parent);
+      await signInAs(ProfileRole.parent);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Questions? Ask the assistant'));

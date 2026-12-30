@@ -11,6 +11,7 @@ import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_cont
 import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
 
 import 'support/fake_driver_payment_api.dart';
+import 'support/sign_in.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,7 +55,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
       addTearDown(tester.view.reset);
-      demoAuth.demoLogin(appRouter, ProfileRole.driver);
+      await signInAs(ProfileRole.driver);
       addTearDown(demoAuth.reset);
       appRouter.go(AppRoutes.driverPayments);
       final boundaryKey = GlobalKey();
