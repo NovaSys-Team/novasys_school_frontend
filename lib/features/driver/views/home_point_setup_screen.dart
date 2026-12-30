@@ -22,6 +22,7 @@ class HomePointSetupScreen extends StatefulWidget {
 
 class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
   static const _ink = Color(0xFF0F2A29);
+  static const _teal = Color(0xFF0A7C70);
   static const _border = Color(0xFFDCE5E3);
   static const _pinHeight = 52.0;
 
@@ -156,167 +157,276 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
     );
   }
 
+  /// True while the map fills the whole screen for precise placement.
+  bool _fullScreen = false;
+
+  /// Keeps the one FlutterMap (and its camera) alive when it moves between
+  /// the small box and the full-screen view.
+  final _mapKey = GlobalKey();
+
+  void _setFullScreen(bool value) => setState(() => _fullScreen = value);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: homePointController,
-    builder: (context, _) {
-      final busy = homePointController.loading || homePointController.saving;
-      return SetupPage(
-        currentStep: 3,
-        title: 'Your home point',
-        nextLabel: homePointController.saving ? 'Saving…' : 'Finish setup',
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go(AppRoutes.driverSchoolsSetup);
-          }
-        },
-        onNext: busy ? null : () => _finish(context),
-        onFinishLater: () {
-          if (context.canPop()) context.pop();
-        },
+    builder: (context, _) => PopScope(
+      // In full screen, the system back button only closes full screen.
+      canPop: !_fullScreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _fullScreen) _setFullScreen(false);
+      },
+      child: _fullScreen ? _fullScreenView() : _setupView(context),
+    ),
+  );
+
+  Widget _setupView(BuildContext context) {
+    final busy = homePointController.loading || homePointController.saving;
+    return SetupPage(
+      currentStep: 3,
+      title: 'Your home point',
+      nextLabel: homePointController.saving ? 'Saving…' : 'Finish setup',
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(AppRoutes.driverSchoolsSetup);
+        }
+      },
+      onNext: busy ? null : () => _finish(context),
+      onFinishLater: () {
+        if (context.canPop()) context.pop();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Where your van starts each morning and parks after the '
+            'afternoon trip. It’s used to plan your route and is never '
+            'shown to parents.',
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: Color(0xFF4A5D5B),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _mapBox(),
+          const SizedBox(height: 16),
+          const Text(
+            'Address',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _border),
+            ),
+            child: Text(
+              homePointController.address ??
+                  'Pin: ${homePointController.coordinatesLabel}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
+            ),
+          ),
+          if (homePointController.error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              homePointController.error!,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFC0392B),
+              ),
+            ),
+            if (_loadFailed)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _load,
+                  child: const Text('Try again'),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The map filling the screen, with a card to confirm the spot.
+  Widget _fullScreenView() => Scaffold(
+    body: Stack(
+      children: [
+        Positioned.fill(child: _mapStack(fullScreen: true)),
+        Positioned(left: 0, right: 0, bottom: 0, child: _confirmCard()),
+      ],
+    ),
+  );
+
+  Widget _confirmCard() => Container(
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 12)],
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Where your van starts each morning and parks after the '
-              'afternoon trip. It’s used to plan your route and is never '
-              'shown to parents.',
+              'Your home point',
               style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: Color(0xFF4A5D5B),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _mapBox(),
-            const SizedBox(height: 16),
-            const Text(
-              'Address',
-              style: TextStyle(
-                fontSize: 15,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: _ink,
               ),
             ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _border),
-              ),
-              child: Text(
-                homePointController.address ??
-                    'Pin: ${homePointController.coordinatesLabel}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
+            const SizedBox(height: 4),
+            const Text(
+              'Drag the map to put the pin where your van parks.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF4A5D5B)),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.location_on, color: _teal, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    homePointController.address ??
+                        'Pin: ${homePointController.coordinatesLabel}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _teal,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () => _setFullScreen(false),
+                child: const Text(
+                  'Use this spot',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
-            if (homePointController.error != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                homePointController.error!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFFC0392B),
-                ),
-              ),
-              if (_loadFailed)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _load,
-                    child: const Text('Try again'),
-                  ),
-                ),
-            ],
           ],
         ),
-      );
-    },
+      ),
+    ),
   );
 
-  /// The pin is fixed over the centre; dragging moves the map under it.
+  /// The small map in the setup page.
   Widget _mapBox() => SizedBox(
     height: 380,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FlutterMap(
-            mapController: _map,
-            options: MapOptions(
-              initialCenter: LatLng(
-                homePointController.latitude,
-                homePointController.longitude,
-              ),
-              initialZoom: 15,
-              minZoom: 3,
-              maxZoom: 19,
-              backgroundColor: const Color(0xFFEEF1EC),
-              interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-              ),
-              onPositionChanged: (camera, hasGesture) {
-                if (!hasGesture) return;
-                _driverMovedPin = true;
-                homePointController.moveTo(
-                  camera.center.latitude,
-                  camera.center.longitude,
-                );
-              },
+      child: _mapStack(fullScreen: false),
+    ),
+  );
+
+  /// The map with its pin and buttons. The pin is fixed over the centre;
+  /// dragging moves the map under it. Shared by the small box and full
+  /// screen, so switching keeps the same camera, pin and location dot.
+  Widget _mapStack({required bool fullScreen}) {
+    final top = fullScreen ? MediaQuery.paddingOf(context).top + 12 : 8.0;
+    // In full screen the buttons sit above the confirm card.
+    final buttonsBottom = fullScreen ? 250.0 : 12.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FlutterMap(
+          key: _mapKey,
+          mapController: _map,
+          options: MapOptions(
+            initialCenter: LatLng(
+              homePointController.latitude,
+              homePointController.longitude,
             ),
-            children: [
-              // MapTiler's clean style when a key is given at run time,
-              // otherwise standard OpenStreetMap (see MapConfig).
-              TileLayer(
-                urlTemplate: MapConfig.tileUrl,
-                userAgentPackageName: 'com.example.novasys_school_frontend',
-                maxNativeZoom: 19,
-                // The OSM fallback gets softer colours so the teal pin
-                // stands out; MapTiler's style is already calm.
-                tileBuilder: MapConfig.usesMapTiler
-                    ? null
-                    : (context, tileWidget, tile) => ColorFiltered(
-                        colorFilter: _softMapColours,
-                        child: tileWidget,
-                      ),
-              ),
-              // The blue "you are here" dot, like ride apps.
-              if (_myLocation != null)
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _myLocation!,
-                      width: 48,
-                      height: 48,
-                      child: const _MyLocationDot(),
+            initialZoom: 15,
+            minZoom: 3,
+            maxZoom: 19,
+            backgroundColor: const Color(0xFFEEF1EC),
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+            onPositionChanged: (camera, hasGesture) {
+              if (!hasGesture) return;
+              _driverMovedPin = true;
+              homePointController.moveTo(
+                camera.center.latitude,
+                camera.center.longitude,
+              );
+            },
+          ),
+          children: [
+            // MapTiler's clean style when a key is given at run time,
+            // otherwise standard OpenStreetMap (see MapConfig).
+            TileLayer(
+              urlTemplate: MapConfig.tileUrl,
+              userAgentPackageName: 'com.example.novasys_school_frontend',
+              maxNativeZoom: 19,
+              // The OSM fallback gets softer colours so the teal pin
+              // stands out; MapTiler's style is already calm.
+              tileBuilder: MapConfig.usesMapTiler
+                  ? null
+                  : (context, tileWidget, tile) => ColorFiltered(
+                      colorFilter: _softMapColours,
+                      child: tileWidget,
                     ),
-                  ],
-                ),
-            ],
-          ),
-          // The bottom padding puts the tip of the pin on the map centre.
-          const IgnorePointer(
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: _pinHeight),
-                child: CustomPaint(
-                  key: Key('home-point-pin'),
-                  size: Size(40, _pinHeight),
-                  painter: _PinPainter(),
-                ),
+            ),
+            // The blue "you are here" dot, like ride apps.
+            if (_myLocation != null)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _myLocation!,
+                    width: 48,
+                    height: 48,
+                    child: const _MyLocationDot(),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        // The bottom padding puts the tip of the pin on the map centre.
+        const IgnorePointer(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: _pinHeight),
+              child: CustomPaint(
+                key: Key('home-point-pin'),
+                size: Size(40, _pinHeight),
+                painter: _PinPainter(),
               ),
             ),
           ),
+        ),
+        if (!fullScreen)
           Positioned(
             left: 12,
             bottom: 12,
@@ -331,54 +441,69 @@ class _HomePointSetupScreenState extends State<HomePointSetupScreen> {
               ),
             ),
           ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: GestureDetector(
-              onTap: () => launchUrl(MapConfig.attributionUrl),
-              child: _label(
-                MapConfig.attribution,
-                const TextStyle(fontSize: 10, color: _ink),
+        Positioned(
+          top: top,
+          right: fullScreen ? 12 : 8,
+          child: GestureDetector(
+            onTap: () => launchUrl(MapConfig.attributionUrl),
+            child: _label(
+              MapConfig.attribution,
+              const TextStyle(fontSize: 10, color: _ink),
+            ),
+          ),
+        ),
+        // Open / close full screen.
+        Positioned(
+          top: fullScreen ? top : 8,
+          left: fullScreen ? 12 : 8,
+          child: fullScreen
+              ? _roundButton(
+                  Icons.close_fullscreen,
+                  'Close full screen',
+                  () => _setFullScreen(false),
+                )
+              : _roundButton(
+                  Icons.open_in_full,
+                  'Open the map full screen',
+                  () => _setFullScreen(true),
+                ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: buttonsBottom,
+          child: Column(
+            children: [
+              _roundButton(
+                Icons.my_location,
+                'Use my current location',
+                _useMyLocation,
+              ),
+              const SizedBox(height: 14),
+              _zoomButton(Icons.add, 'Zoom in', 1),
+              const SizedBox(height: 8),
+              _zoomButton(Icons.remove, 'Zoom out', -1),
+            ],
+          ),
+        ),
+        // While loading or saving, this overlay swallows touches: a drag now
+        // would be overwritten by the loaded point, or would leave the map
+        // showing a different spot from the one being saved.
+        if (homePointController.loading || homePointController.saving)
+          const AbsorbPointer(
+            child: ColoredBox(
+              color: Color(0x66FFFFFF),
+              child: Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
               ),
             ),
           ),
-          Positioned(
-            right: 12,
-            bottom: 12,
-            child: Column(
-              children: [
-                _roundButton(
-                  Icons.my_location,
-                  'Use my current location',
-                  _useMyLocation,
-                ),
-                const SizedBox(height: 14),
-                _zoomButton(Icons.add, 'Zoom in', 1),
-                const SizedBox(height: 8),
-                _zoomButton(Icons.remove, 'Zoom out', -1),
-              ],
-            ),
-          ),
-          // While loading or saving, this overlay swallows touches: a drag now
-          // would be overwritten by the loaded point, or would leave the map
-          // showing a different spot from the one being saved.
-          if (homePointController.loading || homePointController.saving)
-            const AbsorbPointer(
-              child: ColoredBox(
-                color: Color(0x66FFFFFF),
-                child: Center(
-                  child: SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+      ],
+    );
+  }
 
   /// A round +/- button. Zooming keeps the centre, so the pin stays put.
   Widget _zoomButton(IconData icon, String tooltip, double step) =>
