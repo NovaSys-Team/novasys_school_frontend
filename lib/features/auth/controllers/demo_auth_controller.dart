@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../app/messenger.dart';
 import '../../../app/routes.dart';
+import '../../driver/controllers/verification_controller.dart';
+import '../../driver/models/verification.dart';
 import '../models/email_verification.dart';
 import '../services/auth_api.dart';
 import '../services/google_auth.dart';
@@ -61,7 +63,9 @@ class DemoAuthController extends ChangeNotifier {
       : role == ProfileRole.parent
       ? AppRoutes.home
       : canAccessDriver
-      ? AppRoutes.driverVerifyDocuments
+      ? (verificationController.status == VerificationStatus.approved
+            ? AppRoutes.driverHome
+            : AppRoutes.driverVerifyDocuments)
       : AppRoutes.driverUnavailable;
 
   void demoLogin(GoRouter router, ProfileRole selectedRole) {
