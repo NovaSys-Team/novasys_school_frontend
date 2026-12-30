@@ -118,6 +118,36 @@ class AuthApi {
     return GoogleLoggedIn(LoginResult.fromJson(data));
   }
 
+  /// POST /api/auth/refresh: swaps the refresh token for a new access token
+  /// and the next refresh token. The one sent here stops working, so both
+  /// returned values must be saved together.
+  ///
+  /// Sends no Authorization header on purpose: the refresh token in the body
+  /// is the proof of identity, which is what lets this be called once the
+  /// access token has already expired. A refused token (401) means the parent
+  /// must sign in again.
+  Future<TokenPair> refresh(String refreshToken) async {
+    final data = await _send(
+      () => _dio.post<Object?>(
+        '/api/auth/refresh',
+        data: {'refreshToken': refreshToken},
+      ),
+    );
+    return TokenPair.fromJson(data);
+  }
+
+  /// POST /api/auth/logout: revokes this device's refresh token, so it can
+  /// never be used again. Other devices stay signed in.
+  ///
+  /// The backend answers 200 even for a token it does not know, so this
+  /// normally fails only when the server cannot be reached.
+  Future<void> logout(String refreshToken) => _send(
+    () => _dio.post<Object?>(
+      '/api/auth/logout',
+      data: {'refreshToken': refreshToken},
+    ),
+  );
+
   /// GET /api/parent/me with the login token.
   Future<ParentProfile> me(String token) async {
     final data = await _send(
@@ -208,6 +238,8 @@ class LoginResult {
     required this.email,
     required this.role,
     this.expiresAt,
+    this.refreshToken,
+    this.refreshExpiresAt,
   });
 
   factory LoginResult.fromJson(Map<String, dynamic> json) => LoginResult(
@@ -217,6 +249,10 @@ class LoginResult {
     email: json['email'] as String? ?? '',
     role: json['role'] as String? ?? '',
     expiresAt: DateTime.tryParse(json['expiresAt']?.toString() ?? ''),
+    refreshToken: json['refreshToken'] as String?,
+    refreshExpiresAt: DateTime.tryParse(
+      json['refreshExpiresAt']?.toString() ?? '',
+    ),
   );
 
   final String token;
@@ -227,6 +263,41 @@ class LoginResult {
   /// 'PARENT' or 'DRIVER'.
   final String role;
   final DateTime? expiresAt;
+
+  /// Null when the backend sent none, for example an older build of it. The
+  /// sign-in then works until the access token expires and cannot be renewed.
+  final String? refreshToken;
+  final DateTime? refreshExpiresAt;
+}
+
+/// The "data" of POST /api/auth/refresh: a new access token and the refresh
+/// token that replaces the one just used.
+class TokenPair {
+  const TokenPair({
+    required this.token,
+    required this.expiresAt,
+    required this.refreshToken,
+    required this.refreshExpiresAt,
+  });
+
+  factory TokenPair.fromJson(Map<String, dynamic> json) => TokenPair(
+    token: json['token'] as String? ?? '',
+    expiresAt:
+        DateTime.tryParse(json['expiresAt']?.toString() ?? '') ??
+        DateTime.now().toUtc(),
+    refreshToken: json['refreshToken'] as String? ?? '',
+    refreshExpiresAt: DateTime.tryParse(
+      json['refreshExpiresAt']?.toString() ?? '',
+    ),
+  );
+
+  final String token;
+  final DateTime expiresAt;
+  final String refreshToken;
+  final DateTime? refreshExpiresAt;
+
+  /// True when the reply was complete enough to keep the parent signed in.
+  bool get isUsable => token.isNotEmpty && refreshToken.isNotEmpty;
 }
 
 /// The answer of POST /api/auth/google.
