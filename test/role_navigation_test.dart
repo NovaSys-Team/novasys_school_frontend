@@ -8,6 +8,7 @@ import 'package:novasys_school_frontend/features/auth/models/email_verification.
 
 import 'support/fake_auth_api.dart';
 import 'support/fake_driver_payment_api.dart';
+import 'support/sign_in.dart';
 
 void main() {
   setUp(() async {
@@ -21,13 +22,12 @@ void main() {
   String location() =>
       appRouter.routerDelegate.currentConfiguration.last.matchedLocation;
 
-  testWidgets('main entry offers both demo roles and Driver modules', (
+  testWidgets('a signed-in Driver reaches the Driver modules', (
     tester,
   ) async {
     application.main();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Demo Driver Login'));
-    await tester.tap(find.text('Demo Driver Login'));
+    await signInAs(ProfileRole.driver);
     await tester.pumpAndSettle();
     expect(location(), AppRoutes.driverVerifyDocuments);
     expect(demoAuth.canAccessDriver, isTrue);
@@ -91,8 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(demoAuth.canAccessDriver, isFalse);
     expect(location(), AppRoutes.welcome);
-    await tester.ensureVisible(find.text('Demo Parent Login'));
-    await tester.tap(find.text('Demo Parent Login'));
+    await signInAs(ProfileRole.parent);
     await tester.pumpAndSettle();
     expect(location(), AppRoutes.home);
     expect(find.text('Hi Demo Parent'), findsOneWidget);
@@ -103,7 +102,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const StarterApp());
     for (final role in [null, ProfileRole.parent]) {
-      if (role != null) demoAuth.demoLogin(appRouter, role);
+      if (role != null) await signInAs(role);
       for (final path in [
         AppRoutes.driverPayments,
         AppRoutes.driverAccount,
@@ -126,7 +125,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const StarterApp());
-    demoAuth.demoLogin(appRouter, ProfileRole.driver);
+    // A driver already signed in, under a different address so the profile
+    // below still registers a new account.
+    await signInAs(ProfileRole.driver, email: 'signed.in.driver@example.test');
     await demoAuth.startRegistration(
       appRouter,
       'Driver',
@@ -154,7 +155,7 @@ void main() {
   testWidgets(
     'Driver cannot enter Parent routes and reset revokes deep links',
     (tester) async {
-      demoAuth.demoLogin(appRouter, ProfileRole.driver);
+      await signInAs(ProfileRole.driver);
       await tester.pumpWidget(const StarterApp());
       for (final path in [
         AppRoutes.home,

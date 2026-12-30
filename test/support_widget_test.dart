@@ -10,12 +10,13 @@ import 'package:novasys_school_frontend/features/parent/views/support_chat_page.
 import 'package:novasys_school_frontend/features/parent/views/support_ticket_page.dart';
 
 import 'support/fake_support_api.dart';
+import 'support/sign_in.dart';
 
 void main() {
   late FakeSupportApi api;
   setUp(() async {
     demoAuth.reset();
-    demoAuth.demoLogin(appRouter, ProfileRole.parent);
+    await signInAs(ProfileRole.parent);
     api = await useFakeSupport();
   });
   tearDown(demoAuth.reset);

@@ -9,6 +9,7 @@ import 'package:novasys_school_frontend/features/parent/services/student_api.dar
 import 'package:novasys_school_frontend/features/parent/views/seat_location_page.dart';
 
 import 'support/fake_student_api.dart';
+import 'support/sign_in.dart';
 
 /// Details used where the body of a request is all that matters.
 const _details = ChildDetails(
@@ -30,7 +31,7 @@ void main() {
   // load inside a testWidgets body hangs: see useFakeStudents.
   setUp(() async {
     demoAuth.reset();
-    demoAuth.demoLogin(appRouter, ProfileRole.parent);
+    await signInAs(ProfileRole.parent);
     api = await useFakeStudents();
   });
   tearDown(() {

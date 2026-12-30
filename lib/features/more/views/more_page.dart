@@ -11,11 +11,22 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      const ListTile(
-        leading: Icon(Icons.person_outline),
-        title: Text('Parent demo session'),
-        subtitle: Text(
-          'Local state only. Restarting the app clears the session.',
+      // Who is signed in, from the account the backend returned. The session
+      // is real and saved on this device, so it is named here rather than
+      // described as temporary local state.
+      ListenableBuilder(
+        listenable: demoAuth,
+        builder: (context, _) => ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: Text(
+            demoAuth.name.trim().isEmpty ? 'Signed in' : demoAuth.name,
+            maxLines: 1,
+          ),
+          subtitle: Text(
+            demoAuth.email.trim().isEmpty
+                ? 'Signed in on this device until you log out.'
+                : demoAuth.email,
+          ),
         ),
       ),
       const ListTile(
