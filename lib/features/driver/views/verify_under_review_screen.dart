@@ -64,11 +64,17 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
         ? 'Today ${submitted.hour.toString().padLeft(2, '0')}:${submitted.minute.toString().padLeft(2, '0')}'
         : 'Today 09:12';
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    // Pulling down does the same as "Check status again", which is the
+    // gesture a driver waiting on a decision reaches for first.
+    return RefreshIndicator(
+      onRefresh: () => _refreshAndRoute(context),
+      child: SingleChildScrollView(
+        // Always scrollable, or the pull does nothing on a short screen.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           const TopUserBar(),
           const SizedBox(height: 14),
           _buildBanner(timeStr),
@@ -93,7 +99,8 @@ class _VerifyUnderReviewScreenState extends State<VerifyUnderReviewScreen> {
           const SizedBox(height: 18),
           _buildDemoActions(context),
           const SizedBox(height: 14),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -458,9 +458,15 @@ class _FinishProfileScreenState extends State<FinishProfileScreen> {
                     // Skip link
                     Center(
                       child: GestureDetector(
+                        // Going back only works when there is something to go
+                        // back to. Opened directly, canPop is false and this
+                        // did nothing at all, so send the driver somewhere
+                        // definite instead.
                         onTap: () {
                           if (context.canPop()) {
                             context.pop();
+                          } else {
+                            context.go(AppRoutes.driverVerifyApproved);
                           }
                         },
                         child: const Text(
