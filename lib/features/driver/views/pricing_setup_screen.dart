@@ -178,8 +178,12 @@ class _PricingSetupScreenState extends State<PricingSetupScreen> {
       color: const Color(0xFFE6F5F3),
       borderRadius: BorderRadius.circular(14),
     ),
+    // Rajagiriya was typed in, so every driver saw the same suggestion
+    // wherever they drove. Until the backend reports what drivers in this
+    // driver's own areas charge, say something that is true for everyone.
     child: const Text(
-      'Suggested: drivers near Rajagiriya charge LKR 950 – 1,300 per km.',
+      'Most school transport in Colombo is priced between '
+      'LKR 900 and 1,500 per km.',
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
