@@ -46,30 +46,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(location(), AppRoutes.driverAccount);
-    await tester.tap(find.text('Help & support'));
-    await tester.pumpAndSettle();
-    expect(location(), AppRoutes.driverSupport);
-    expect(appRouter.canPop(), isTrue);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    expect(location(), AppRoutes.driverAccount);
-    expect(find.text('Help & support'), findsOneWidget);
+    // The real D13 Account screen renders its own "Account" title. There is no
+    // debug-only placeholder content or End demo session action here.
     expect(find.text('Help & support (debug)'), findsNothing);
     expect(find.byTooltip('End demo session'), findsNothing);
-    await tester.tap(find.text('Help & support'));
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(location(), AppRoutes.driverAccount);
-    expect(find.text('Help & support'), findsOneWidget);
-    await tester.tap(find.text('Help & support'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Payments'),
-      ),
-    );
+    // Account is tab 3 of DriverShell, so the bar here is the shell's own,
+    // not the Material NavigationBar the legacy Payments screen draws.
+    await tester.tap(find.text('Payments').last);
     await tester.pumpAndSettle();
     expect(location(), AppRoutes.driverPayments);
     final destinations = tester

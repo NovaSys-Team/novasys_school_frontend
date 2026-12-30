@@ -1,5 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../app/routes.dart';
 import 'models/driver_support.dart';
@@ -11,7 +10,6 @@ import 'views/driver_payments_page.dart';
 import 'views/driver_payout_page.dart';
 import 'views/driver_support_page.dart';
 import 'views/driver_ticket_page.dart';
-import 'views/debug_driver_account_page.dart';
 import 'views/finish_profile_screen.dart';
 import 'views/vehicle_setup_screen.dart';
 import 'views/pricing_setup_screen.dart';
@@ -39,13 +37,6 @@ final driverRoutes = <RouteBase>[
     path: AppRoutes.driverHomePoint,
     builder: (context, state) => const HomePointSetupScreen(),
   ),
-  // Replace this debug-only builder with the owning team's Account view when
-  // available. The shared /driver/* authentication guard still applies.
-  if (kDebugMode)
-    GoRoute(
-      path: AppRoutes.driverAccount,
-      builder: (context, state) => const DebugDriverAccountPage(),
-    ),
   GoRoute(
     path: AppRoutes.driverVerifyDocuments,
     builder: (context, state) => const VerifyDocumentsScreen(),

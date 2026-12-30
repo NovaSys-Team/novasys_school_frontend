@@ -76,29 +76,25 @@ not treat the local email-code format check or a selected role as approval.
 No replacement verification, Today, Requests or Account features are included.
 All existing validation and email preview steps are retained.
 
-### D13 Account handoff
+### D13 Account
 
-The real Driver Account screen is not present in this checkout. Its owner can wire
-its existing **Help & support** row with:
+`/driver/account` is the D13 Account screen (`DriverAccountScreen`). It sits
+inside `DriverShell` alongside `/driver/home` and `/driver/requests`, so it
+shows the same four-tab bar as the other driver tabs rather than the legacy
+`DriverNavigation` bar, which now serves Payments only.
 
-```dart
-onTap: () => context.push(AppRoutes.driverSupport),
-```
+The screen reads the profile, vehicle, pricing, verification-status and
+payout-bank APIs the app already calls. Rows with nothing saved read
+"Not set yet" rather than showing a blank or a placeholder value.
 
-Import `package:go_router/go_router.dart` and the shared `app/routes.dart`.
-The existing `/driver/support` route is registered through `main.dart` and uses
-the same Driver access guard as Payments. Pushing preserves Account on the
-navigation stack so Support's Back button returns there. No Account screen or
-verification process is implemented by this change.
+Three things on the screen are deliberately inert, and say so when tapped
+instead of doing nothing: **Account settings**, **Terms & conditions** and
+**Privacy policy** have no screens yet, and the Light/Dark control is
+display-only because dark mode is not implemented and would change every
+screen in the app, not just the driver section.
 
-Payments remains connected to the **Payments** bottom navigation tab. Today
-and Requests are disabled until their owning modules are integrated.
-In debug builds only, **Account** opens `/driver/account`, a clearly labelled
-placeholder containing only **Help & support**. This pushes `/driver/support`
-so Back returns to Account. There is no Support shortcut on Payments.
-The Account placeholder route is not registered in profile/release builds and
-the tab remains disabled there. The existing Driver access guard applies.
-To integrate the real Account view, replace the debug-only route builder in
-`lib/features/driver/routes.dart`, remove `DebugDriverAccountPage`, and enable
-its navigation destination when the owning module is ready. Real verified access still depends on the
-missing authentication and Driver approval integration described above.
+**Help & support** pushes `/driver/support`, so Back returns to Account.
+**Sign out** confirms first, then calls `demoAuth.signOut()`.
+
+Real verified access still depends on the authentication and Driver approval
+integration described above.

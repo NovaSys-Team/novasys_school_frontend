@@ -34,6 +34,7 @@ import '../features/parent/views/support_page.dart';
 import '../features/parent/views/support_ticket_page.dart';
 import '../features/parent/views/support_chat_page.dart';
 import '../features/driver/routes.dart';
+import '../features/driver/views/driver_account_screen.dart';
 import '../features/driver/views/driver_home_screen.dart';
 import '../features/driver/views/driver_requests_placeholder.dart';
 import '../features/driver/views/driver_shell.dart';
@@ -226,6 +227,13 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: AppRoutes.driverRequests,
           builder: (context, state) => const DriverRequestsPlaceholder(),
+        ),
+        // Account is tab 3 of DriverShell, so it belongs inside the shell.
+        // Declared outside it, the screen had to draw its own bar, which is
+        // the older Material one and not the bar the other tabs use.
+        GoRoute(
+          path: AppRoutes.driverAccount,
+          builder: (context, state) => const DriverAccountScreen(),
         ),
       ],
     ),
