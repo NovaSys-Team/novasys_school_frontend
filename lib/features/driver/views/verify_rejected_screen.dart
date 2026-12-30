@@ -69,7 +69,10 @@ class _VerifyRejectedScreenState extends State<VerifyRejectedScreen> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: DocumentRow(
                       doc: doc,
-                      onUpload: doc.done
+                      // A rejected document still has its old file, so
+                      // `done` alone would leave the driver no way to
+                      // replace the very file the admin turned down.
+                      onUpload: doc.done && !doc.rejected
                           ? null
                           : () => _showUploadSheet(context, doc),
                     ),
@@ -137,7 +140,7 @@ class _VerifyRejectedScreenState extends State<VerifyRejectedScreen> {
             ),
             const SizedBox(height: 16),
             GestureDetector(
-              onTap: ctrl.allDone
+              onTap: ctrl.allRejectedFixed
                   ? () async {
                       final ok = await ctrl.resubmit();
                       if (!context.mounted) return;
@@ -148,7 +151,7 @@ class _VerifyRejectedScreenState extends State<VerifyRejectedScreen> {
                 height: 54,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: ctrl.allDone ? _teal : _mutedBg,
+                  color: ctrl.allRejectedFixed ? _teal : _mutedBg,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Center(
@@ -157,7 +160,7 @@ class _VerifyRejectedScreenState extends State<VerifyRejectedScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: ctrl.allDone ? Colors.white : _muted,
+                      color: ctrl.allRejectedFixed ? Colors.white : _muted,
                     ),
                   ),
                 ),
