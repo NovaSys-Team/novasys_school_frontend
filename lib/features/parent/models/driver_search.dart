@@ -100,6 +100,7 @@ class SeatRequestDetails {
     this.pickupLocation,
     this.dropOffLocation,
     this.photo,
+    this.roadKilometres,
   });
 
   final String childName;
@@ -111,6 +112,9 @@ class SeatRequestDetails {
   final SeatLocation? pickupLocation;
   final SeatLocation? dropOffLocation;
   final Uint8List? photo;
+
+  /// One way by road from the pickup point to the school, when known.
+  final double? roadKilometres;
 
   static String? requiredField(String? value) =>
       value == null || value.trim().isEmpty ? 'Required' : null;
