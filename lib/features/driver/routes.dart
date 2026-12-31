@@ -10,6 +10,7 @@ import 'views/driver_payments_page.dart';
 import 'views/driver_payout_page.dart';
 import 'views/driver_support_page.dart';
 import 'views/driver_ticket_page.dart';
+import 'views/driver_vehicle_screen.dart';
 import 'views/finish_profile_screen.dart';
 import 'views/vehicle_setup_screen.dart';
 import 'views/pricing_setup_screen.dart';
@@ -20,6 +21,10 @@ final driverRoutes = <RouteBase>[
   GoRoute(
     path: AppRoutes.driverFinishProfile,
     builder: (context, state) => const FinishProfileScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.driverVehicle,
+    builder: (context, state) => const DriverVehicleScreen(),
   ),
   GoRoute(
     path: AppRoutes.driverVehicleSetup,
