@@ -293,7 +293,7 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
         icon: Icons.directions_bus_outlined,
         label: 'My vehicle',
         value: _orNotSet(profileSetup.vehicle.plateNumber),
-        onTap: () => context.push(AppRoutes.driverVehicleSetup),
+        onTap: () => context.push(AppRoutes.driverVehicle),
       ),
       _row(
         icon: Icons.route_outlined,
