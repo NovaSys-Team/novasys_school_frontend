@@ -8,9 +8,11 @@ import '../../auth/controllers/demo_auth_controller.dart';
 import '../controllers/driver_search_controller.dart';
 import '../controllers/student_controller.dart';
 import '../models/driver_search.dart';
+import '../services/road_route_api.dart';
 import '../services/student_api.dart';
 import '../views/seat_location_page.dart';
 import 'driver_search_widgets.dart';
+import 'home_route_card.dart';
 import 'payment_widgets.dart';
 
 class SeatRequestForm extends StatelessWidget {
@@ -88,6 +90,35 @@ class _RequestFieldsState extends State<_RequestFields> {
     return null;
   }
 
+  /// The road from the pickup point to the school, or why there is none.
+  RoadRoute? _route;
+  String? _routeProblem;
+
+  /// Counts the lookups, so a slow answer for an old pin is ignored.
+  int _routeLookup = 0;
+
+  Future<void> _findRoute() async {
+    final lookup = ++_routeLookup;
+    final pickup = _pickup;
+    setState(() {
+      _route = null;
+      _routeProblem = null;
+    });
+    if (pickup == null) return;
+    RoadRoute? route;
+    String? problem;
+    try {
+      route = await roadRoutes.find(pickup.point, _dropOff.point);
+    } on RoadRouteException catch (error) {
+      problem = error.message;
+    }
+    if (!mounted || lookup != _routeLookup) return;
+    setState(() {
+      _route = route;
+      _routeProblem = problem;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -129,6 +160,7 @@ class _RequestFieldsState extends State<_RequestFields> {
               LatLng(child.dropoffLatitude, child.dropoffLongitude),
             );
     });
+    _findRoute();
   }
 
   @override
@@ -145,6 +177,7 @@ class _RequestFieldsState extends State<_RequestFields> {
             pickupLocation: pickup,
             dropOffLocation: _dropOff,
             trip: _trip,
+            roadKilometres: _route?.kilometres,
           );
     final blocked = parentDriverSearch.requestError(
       widget.driver,
@@ -282,6 +315,7 @@ class _RequestFieldsState extends State<_RequestFields> {
                                   value,
                                 );
                               });
+                              _findRoute();
                             },
                     ),
                   ),
@@ -326,6 +360,16 @@ class _RequestFieldsState extends State<_RequestFields> {
                   ],
                 ),
               ),
+              if (pickup != null) ...[
+                const SizedBox(height: 12),
+                HomeRouteCard(
+                  home: pickup.point,
+                  school: _dropOff.point,
+                  route: _route,
+                  message: _routeProblem,
+                  onRetry: _findRoute,
+                ),
+              ],
               const SizedBox(height: 12),
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -369,7 +413,12 @@ class _RequestFieldsState extends State<_RequestFields> {
                 ),
               ),
               const SizedBox(height: 12),
-              _FeeCard(school: _school, trip: _trip, quote: quote),
+              _FeeCard(
+                school: _school,
+                trip: _trip,
+                quote: quote,
+                roadKilometres: _route?.kilometres,
+              ),
               if ((_schoolProblem ?? _error ?? blocked) case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -464,6 +513,7 @@ class _RequestFieldsState extends State<_RequestFields> {
       _dropOff = result.dropOff;
       _error = null;
     });
+    _findRoute();
   }
 
   Future<void> _submit() async {
@@ -501,6 +551,7 @@ class _RequestFieldsState extends State<_RequestFields> {
         dropOffLocation: _dropOff,
         trip: _trip,
         photo: _photoPreview?.bytes,
+        roadKilometres: _route?.kilometres,
       ),
     );
     if (!mounted) return;
@@ -556,10 +607,14 @@ class _FeeCard extends StatelessWidget {
     required this.school,
     required this.trip,
     required this.quote,
+    this.roadKilometres,
   });
 
   final String school;
   final SeatTrip trip;
+
+  /// One way by road, once it is known.
+  final double? roadKilometres;
 
   /// Null until the pickup point is set: the fee depends on the distance.
   final SeatQuote? quote;
@@ -603,7 +658,14 @@ class _FeeCard extends StatelessWidget {
                 spacing: 16,
                 runSpacing: 4,
                 alignment: WrapAlignment.spaceBetween,
-                children: [Text('Home → $school'), Text(distance)],
+                children: [
+                  Text('Home → $school'),
+                  Text(
+                    roadKilometres == null
+                        ? distance
+                        : '${roadKilometres!.toStringAsFixed(1)} km each way',
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(

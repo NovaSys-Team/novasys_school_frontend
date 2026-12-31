@@ -12,6 +12,7 @@ import 'package:novasys_school_frontend/features/parent/models/driver_search.dar
 import 'package:novasys_school_frontend/features/parent/services/student_api.dart';
 import 'package:novasys_school_frontend/features/parent/views/seat_location_page.dart';
 
+import 'support/fake_road_route_api.dart';
 import 'support/fake_student_api.dart';
 import 'support/sign_in.dart';
 
@@ -25,6 +26,7 @@ void main() {
     demoAuth.reset();
     await signInAs(ProfileRole.parent);
     api = await useFakeStudents();
+    useFakeRoadRoutes();
   });
   tearDown(() {
     for (final request in parentDriverSearch.requestsFor(demoAuth.email)) {

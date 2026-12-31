@@ -110,7 +110,15 @@ class DriverSearchController extends ChangeNotifier {
     required SeatTrip trip,
     SeatLocation? pickupLocation,
     SeatLocation? dropOffLocation,
+    double? roadKilometres,
   }) {
+    // The real way by road, once the backend has found it.
+    if (roadKilometres != null) {
+      return SeatQuote(
+        kilometres: roadKilometres * trip.legs,
+        rate: driver.pricePerKm,
+      );
+    }
     final schoolDistance = switch (school) {
       'Visakha' => 3.2,
       'Royal' => 3.8,
@@ -376,6 +384,7 @@ class DriverSearchController extends ChangeNotifier {
             trip: details.trip,
             pickupLocation: details.pickupLocation,
             dropOffLocation: details.dropOffLocation,
+            roadKilometres: details.roadKilometres,
           ),
         ),
       );

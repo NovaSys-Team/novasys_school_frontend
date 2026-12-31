@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/map_config.dart';
+import 'map_tiles.dart';
 
 /// What the pin stands for.
 enum PinMapPin { van, home, school }
@@ -72,15 +73,6 @@ class PinMap extends StatefulWidget {
 class PinMapState extends State<PinMap> {
   static const _ink = Color(0xFF0F2A29);
   static const _pinHeight = 52.0;
-
-  /// Halves the map's colour saturation and lifts it 10% towards white:
-  /// the busy OpenStreetMap palette becomes calm greys and pale roads.
-  static const _softMapColours = ColorFilter.matrix(<double>[
-    0.5457, 0.3218, 0.0325, 0, 25.5, //
-    0.0957, 0.7718, 0.0325, 0, 25.5, //
-    0.0957, 0.3218, 0.4825, 0, 25.5, //
-    0, 0, 0, 1, 0, //
-  ]);
 
   /// Where the phone is right now (the dot), or null when unknown.
   LatLng? _myLocation;
@@ -194,21 +186,7 @@ class PinMapState extends State<PinMap> {
             },
           ),
           children: [
-            // MapTiler's clean style when a key is given at run time,
-            // otherwise standard OpenStreetMap (see MapConfig).
-            TileLayer(
-              urlTemplate: MapConfig.tileUrl,
-              userAgentPackageName: 'com.example.novasys_school_frontend',
-              maxNativeZoom: 19,
-              // The OSM fallback gets softer colours so the pin stands out;
-              // MapTiler's style is already calm.
-              tileBuilder: MapConfig.usesMapTiler
-                  ? null
-                  : (context, tileWidget, tile) => ColorFiltered(
-                      colorFilter: _softMapColours,
-                      child: tileWidget,
-                    ),
-            ),
+            const MapTiles(),
             MarkerLayer(
               markers: [
                 ...widget.markers,

@@ -13,13 +13,17 @@ import 'package:novasys_school_frontend/features/parent/models/driver_search.dar
 import 'package:novasys_school_frontend/features/parent/views/absence_recorded_page.dart';
 import 'package:novasys_school_frontend/features/parent/widgets/driver_search_widgets.dart';
 
+import 'support/fake_road_route_api.dart';
 import 'support/fake_student_api.dart';
 import 'support/sign_in.dart';
 
 void main() {
   // Sending a request saves the child first, so the form needs a child API.
   late FakeStudentApi students;
-  setUp(() async => students = await useFakeStudents(seed: false));
+  setUp(() async {
+    useFakeRoadRoutes();
+    students = await useFakeStudents(seed: false);
+  });
 
   const details = SeatRequestDetails(
     childName: 'Amani',
