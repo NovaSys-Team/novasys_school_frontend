@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:novasys_school_frontend/app/app.dart';
 import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
@@ -12,9 +13,14 @@ import 'package:novasys_school_frontend/features/parent/models/driver_search.dar
 import 'package:novasys_school_frontend/features/parent/views/absence_recorded_page.dart';
 import 'package:novasys_school_frontend/features/parent/widgets/driver_search_widgets.dart';
 
+import 'support/fake_student_api.dart';
 import 'support/sign_in.dart';
 
 void main() {
+  // Sending a request saves the child first, so the form needs a child API.
+  late FakeStudentApi students;
+  setUp(() async => students = await useFakeStudents(seed: false));
+
   const details = SeatRequestDetails(
     childName: 'Amani',
     grade: 5,
@@ -186,47 +192,45 @@ void main() {
       await tester.tap(find.text('Send request'));
       await tester.pumpAndSettle();
       expect(find.text('Required'), findsNWidgets(2));
-      expect(find.text('LKR 7,680'), findsOneWidget);
+      // No home is guessed, so there is no fee until the parent sets one.
+      expect(find.text('Set your home pickup point'), findsOneWidget);
+      expect(find.textContaining('to see your monthly fee'), findsOneWidget);
       await tester.tap(find.text('Morning'));
       await tester.pumpAndSettle();
-      expect(find.text('LKR 3,840'), findsOneWidget);
-      await tester.tap(find.text('Edit pin'));
+      await tester.tap(find.text('Set pin'));
       await tester.pumpAndSettle();
-      final map = find.byKey(const Key('seat-location-map'));
+      final map = find.byKey(const Key('pin-map'));
       expect(map, findsOneWidget);
       List<Marker> markers() =>
           tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
-      final originalDropOff = markers().last.point;
-      await tester.enterText(find.byType(TextField), 'Borella');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Borella junction, Colombo'));
-      await tester.pumpAndSettle();
-      final pickup = markers().first.point;
-      await tester.tap(find.text('Drop-off'));
-      await tester.pumpAndSettle();
-      expect(locationCalls, isEmpty);
-      await tester.tap(find.byTooltip('Current location'));
-      await tester.pumpAndSettle();
+      // Only the school is on the map, and an unplaced home cannot be saved.
+      final dropOff = markers().single.point;
+      final confirmPin = find.widgetWithText(FilledButton, 'Confirm location');
+      expect(tester.widget<FilledButton>(confirmPin).onPressed, isNull);
+      // The map looks for the parent when it opens; here permission is refused.
       expect(locationCalls, [
         'isLocationServiceEnabled',
         'checkPermission',
         'requestPermission',
       ]);
-      expect(
-        find.textContaining('Current location is unavailable'),
-        findsOneWidget,
-      );
-      await tester.tapAt(tester.getCenter(map) + const Offset(-65, 25));
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.byTooltip('Use my current location'));
       await tester.pumpAndSettle();
-      final dropOff = markers().last.point;
-      expect(dropOff, isNot(originalDropOff));
-      expect(markers().first.point, pickup);
-      await tester.tap(find.text('Confirm location'));
+      expect(find.textContaining('Turn on location'), findsOneWidget);
+      expect(tester.widget<FilledButton>(confirmPin).onPressed, isNull);
+      LatLng pin() =>
+          tester.widget<FlutterMap>(map).mapController!.camera.center;
+      await tester.dragFrom(tester.getCenter(map), const Offset(-65, 25));
       await tester.pumpAndSettle();
-      expect(find.text('Borella junction, Colombo'), findsOneWidget);
-      final pickupLocation = parentDriverSearch.locationAt(pickup, 'Visakha');
-      final dropOffLocation = parentDriverSearch.locationAt(dropOff, 'Visakha');
+      final pickup = pin();
+      expect(pickup, isNot(dropOff));
+      expect(markers().single.point, dropOff);
+      await tester.enterText(find.byType(TextField), '12 Temple Road, Borella');
+      await tester.tap(confirmPin);
+      await tester.pumpAndSettle();
+      expect(find.text('12 Temple Road, Borella'), findsOneWidget);
+      final pickupLocation = SeatLocation('12 Temple Road, Borella', pickup);
+      final dropOffLocation = parentDriverSearch.defaultDropOff('Visakha');
+      expect(dropOffLocation.point, dropOff);
       final expectedQuote = parentDriverSearch.quoteFor(
         parentDriverSearch.driverById('ruwan')!,
         school: 'Visakha',
@@ -237,14 +241,14 @@ void main() {
         trip: SeatTrip.morning,
       );
       final fee = requestMoney(expectedQuote.monthlyFee);
-      expect(expectedQuote.monthlyFee, isNot(3840));
       expect(find.text(fee), findsOneWidget);
-      expect(find.text(dropOffLocation.address), findsOneWidget);
+      expect(find.text('Drop-off: ${dropOffLocation.address}'), findsOneWidget);
       await tester.tap(find.text('Edit pin'));
       await tester.pumpAndSettle();
-      expect(markers().last.point, dropOff);
-      await tester.tapAt(tester.getCenter(map) + const Offset(-65, 25));
-      await tester.pump(const Duration(milliseconds: 350));
+      expect(pin().latitude, closeTo(pickup.latitude, 1e-9));
+      expect(pin().longitude, closeTo(pickup.longitude, 1e-9));
+      await tester.dragFrom(tester.getCenter(map), const Offset(-65, 25));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text(fee), findsOneWidget);
@@ -261,6 +265,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
+      final saved = students.addCalls.single;
+      expect(saved.fullName, 'Amani');
+      expect(saved.pickupAddress, '12 Temple Road, Borella');
+      expect(LatLng(saved.pickupLatitude, saved.pickupLongitude), pickup);
+      expect(saved.dropoffAddress, 'Visakha main gate');
       expect(find.text('Request sent'), findsOneWidget);
       expect(find.text('PENDING'), findsOneWidget);
       expect(find.text('Morning · $fee/month'), findsOneWidget);

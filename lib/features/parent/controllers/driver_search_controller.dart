@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/driver_search.dart';
@@ -64,21 +63,23 @@ class DriverSearchController extends ChangeNotifier {
     ];
   }
 
+  /// The drop-off is always the child's school.
   SeatLocation defaultDropOff(String school) => _schoolGates(school).first;
+
+  /// Whether the app knows where [school] is. For any other school the parent
+  /// has to place it on the map once.
+  bool knowsSchool(String school) => _schoolPoints.containsKey(school.trim());
+
+  /// True when an address is only the pin's coordinates, so there is no real
+  /// address to show for it yet.
+  static bool isCoordinates(String address) =>
+      RegExp(r'^-?\d+\.\d+, -?\d+\.\d+$').hasMatch(address.trim());
 
   Iterable<SeatLocation> _places(String school) sync* {
     for (var i = 0; i < pickupPins.length; i++) {
       yield SeatLocation(pickupPins[i], _pickupPoints[i]);
     }
     yield* _schoolGates(school);
-  }
-
-  List<SeatLocation> searchSeatLocations(String query, String school) {
-    final words = query.toLowerCase().trim().split(RegExp(r'\s+'));
-    if (query.trim().isEmpty) return [];
-    return _places(school)
-        .where((place) => words.every(place.address.toLowerCase().contains))
-        .toList();
   }
 
   SeatLocation locationAt(LatLng point, String school) {
@@ -91,26 +92,6 @@ class DriverSearchController extends ChangeNotifier {
       '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
       point,
     );
-  }
-
-  Future<SeatLocation?> currentSeatLocation(String school) async {
-    if (!kIsWeb) {
-      if (!await Geolocator.isLocationServiceEnabled()) return null;
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission != LocationPermission.always &&
-          permission != LocationPermission.whileInUse) {
-        return null;
-      }
-    }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        timeLimit: Duration(seconds: 12),
-      ),
-    );
-    return locationAt(LatLng(position.latitude, position.longitude), school);
   }
 
   bool _validLocation(
