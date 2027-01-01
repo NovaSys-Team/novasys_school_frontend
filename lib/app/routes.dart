@@ -5,6 +5,7 @@ abstract final class AppRoutes {
   static const driverPayments = '/driver/payments';
   static const driverAccount = '/driver/account';
   static const driverVehicle = '/driver/vehicle';
+  static const driverPriceRoute = '/driver/price-route';
   static const driverBank = '/driver/payments/bank';
   static const driverVerifyDocuments = '/driver/verify-documents';
   static const driverVerifyReview = '/driver/verify-documents/review';
