@@ -71,6 +71,8 @@ class VehicleSetup {
     this.plateNumber = '',
     this.color = '',
     this.seatCapacity = 0,
+    this.availableSeats,
+    this.vehicleType = '',
     this.acAvailable = false,
     this.femaleAttendant = false,
   });
@@ -81,6 +83,14 @@ class VehicleSetup {
   final String plateNumber;
   final String color;
   final int seatCapacity;
+
+  /// How many seats the driver still has free. Null means the backend has
+  /// not told us yet; the UI must not guess a number.
+  final int? availableSeats;
+
+  /// Backend enum string: SCHOOL_VAN, MINI_BUS or BUS. Empty when unknown.
+  final String vehicleType;
+
   final bool acAvailable;
   final bool femaleAttendant;
 
@@ -91,6 +101,8 @@ class VehicleSetup {
     String? plateNumber,
     String? color,
     int? seatCapacity,
+    int? availableSeats,
+    String? vehicleType,
     bool? acAvailable,
     bool? femaleAttendant,
   }) => VehicleSetup(
@@ -100,6 +112,8 @@ class VehicleSetup {
     plateNumber: plateNumber ?? this.plateNumber,
     color: color ?? this.color,
     seatCapacity: seatCapacity ?? this.seatCapacity,
+    availableSeats: availableSeats ?? this.availableSeats,
+    vehicleType: vehicleType ?? this.vehicleType,
     acAvailable: acAvailable ?? this.acAvailable,
     femaleAttendant: femaleAttendant ?? this.femaleAttendant,
   );

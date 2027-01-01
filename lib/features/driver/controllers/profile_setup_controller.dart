@@ -430,6 +430,8 @@ class ProfileSetupController extends ChangeNotifier {
     plateNumber: v.plateNumber ?? '',
     color: v.color ?? '',
     seatCapacity: v.seatCapacity,
+    availableSeats: v.availableSeats,
+    vehicleType: v.vehicleType ?? '',
     acAvailable: v.acAvailable,
     femaleAttendant: v.femaleAttendant,
   );
@@ -441,6 +443,8 @@ class ProfileSetupController extends ChangeNotifier {
     plateNumber: v.plateNumber,
     color: v.color,
     seatCapacity: v.seatCapacity,
+    availableSeats: v.availableSeats,
+    vehicleType: v.vehicleType.isEmpty ? null : v.vehicleType,
     acAvailable: v.acAvailable,
     femaleAttendant: v.femaleAttendant,
   );

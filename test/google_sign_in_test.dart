@@ -351,4 +351,24 @@ void main() {
       ),
     );
   });
+
+  test(
+    'A client ID that is not a Google one is refused with a clear message',
+    () {
+      // What Bash passes when the command uses PowerShell's $env: style.
+      expect(
+        GoogleAuth(serverClientId: ':NOVASYS_GOOGLE_CLIENT_ID').signIn(),
+        throwsA(
+          isA<GoogleAuthException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('NOVA_GOOGLE_SERVER_CLIENT_ID'),
+              contains('.apps.googleusercontent.com'),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

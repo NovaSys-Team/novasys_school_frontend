@@ -113,9 +113,7 @@ class _ChildFieldsState extends State<_ChildFields> {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              _editing
-                  ? 'Update your child’s details'
-                  : 'Your child’s details',
+              _editing ? 'Update your child’s details' : 'Your child’s details',
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -133,7 +131,7 @@ class _ChildFieldsState extends State<_ChildFields> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 enabled: !_saving,
-                maxLength: 160,
+                maxLength: ChildDetails.maxNameLength,
                 validator: _required,
               ),
               const SizedBox(height: 4),
@@ -146,7 +144,11 @@ class _ChildFieldsState extends State<_ChildFields> {
                       initialValue: _grade,
                       isExpanded: true,
                       items: [
-                        for (var grade = 1; grade <= 13; grade++)
+                        for (
+                          var grade = ChildDetails.minGrade;
+                          grade <= ChildDetails.maxGrade;
+                          grade++
+                        )
                           DropdownMenuItem(
                             value: grade,
                             child: Text('Grade $grade'),
@@ -166,7 +168,7 @@ class _ChildFieldsState extends State<_ChildFields> {
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       enabled: !_saving,
-                      maxLength: 160,
+                      maxLength: ChildDetails.maxSchoolLength,
                       validator: _required,
                     ),
                   ),
@@ -222,16 +224,15 @@ class _ChildFieldsState extends State<_ChildFields> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _healthNote,
-                decoration:
-                    _field('Health note (optional)').copyWith(
-                      helperText:
-                          'Allergies, medication, anything the driver should know',
-                      helperMaxLines: 2,
-                      alignLabelWithHint: true,
-                    ),
+                decoration: _field('Health note (optional)').copyWith(
+                  helperText:
+                      'Allergies, medication, anything the driver should know',
+                  helperMaxLines: 2,
+                  alignLabelWithHint: true,
+                ),
                 enabled: !_saving,
                 maxLines: 4,
-                maxLength: 500,
+                maxLength: ChildDetails.maxHealthNoteLength,
                 textCapitalization: TextCapitalization.sentences,
               ),
               if (_error case final message?)
