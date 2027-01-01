@@ -47,7 +47,8 @@ class StudentController extends ChangeNotifier {
   /// True when the backend has answered and the parent has nobody yet. False
   /// while loading or after a failure, so the screen does not flash the empty
   /// state before the real answer arrives.
-  bool get isEmpty => _attempted && !loading && error == null && _children.isEmpty;
+  bool get isEmpty =>
+      _attempted && !loading && error == null && _children.isEmpty;
 
   /// Forgets everything on screen and fetches it again.
   void reset() {
@@ -107,8 +108,7 @@ class StudentController extends ChangeNotifier {
   }
 
   /// Adds a child. Returns null on success, or the backend's message.
-  Future<String?> add(ChildDetails details) =>
-      _save(() => api.add(details));
+  Future<String?> add(ChildDetails details) => _save(() => api.add(details));
 
   /// Edits a child. Returns null on success, or the backend's message.
   Future<String?> edit(int id, ChildDetails details) =>

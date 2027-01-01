@@ -31,9 +31,7 @@ class StudentApi {
   /// Every child of this parent that is still on the service. A child the
   /// parent has removed is not returned at all.
   Future<List<Child>> children() async {
-    final rows = await _sendForList(
-      () => _dio.get<Object?>(_path),
-    );
+    final rows = await _sendForList(() => _dio.get<Object?>(_path));
     return rows.map(Child.fromJson).toList();
   }
 
@@ -42,9 +40,7 @@ class StudentApi {
   /// A child that belongs to another parent answers 404, exactly as one that
   /// does not exist, so this never confirms that an id is real.
   Future<Child> child(int id) async {
-    final data = await _sendForMap(
-      () => _dio.get<Object?>('$_path/$id'),
-    );
+    final data = await _sendForMap(() => _dio.get<Object?>('$_path/$id'));
     return Child.fromJson(data);
   }
 
@@ -220,7 +216,7 @@ class Child {
   /// True when there is something a driver needs to know.
   bool get hasHealthNote => (healthNote ?? '').trim().isNotEmpty;
 
-  /// "Grade 5", or just the school when the grade is unreadable.
+  /// "Grade 5", or empty when the grade is unreadable.
   String get gradeLabel => grade == null ? '' : 'Grade $grade';
 
   /// The first letter, for the avatar.
@@ -231,7 +227,7 @@ class Child {
   ChildDetails get details => ChildDetails(
     fullName: fullName,
     school: school,
-    grade: grade ?? 1,
+    grade: grade ?? ChildDetails.minGrade,
     pickupAddress: pickupAddress,
     pickupLatitude: pickupLatitude,
     pickupLongitude: pickupLongitude,
@@ -259,6 +255,13 @@ class ChildDetails {
     required this.dropoffLongitude,
     this.healthNote,
   });
+
+  /// The limits the backend checks (StudentRequest).
+  static const minGrade = 1;
+  static const maxGrade = 13;
+  static const maxNameLength = 160;
+  static const maxSchoolLength = 160;
+  static const maxHealthNoteLength = 500;
 
   final String fullName;
   final String school;
