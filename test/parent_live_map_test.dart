@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -446,6 +447,131 @@ void main() {
       expect(find.bySemanticsLabel('Bus'), findsNothing);
       expect(find.text('7.0 km by road'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    group('follows the bus', () {
+      const next = LatLng(6.898, 79.870);
+      const tenSeconds = Duration(seconds: 10);
+
+      LatLng busPoint(WidgetTester tester) => tester
+          .widgetList<MarkerLayer>(find.byType(MarkerLayer))
+          .expand((layer) => layer.markers)
+          .last
+          .point;
+
+      testWidgets('to its new place every 10 seconds', (tester) async {
+        buses.position = _bus();
+        await openMap(tester);
+        buses.position = _bus(point: next);
+
+        await tester.pump(tenSeconds);
+        await tester.pump();
+
+        expect(busPoint(tester), next);
+        expect(find.bySemanticsLabel('Bus'), findsOneWidget);
+        await tester.pump(tenSeconds);
+        expect(buses.calls, [23, 23, 23]);
+      });
+
+      testWidgets('from its first position, when that comes later', (
+        tester,
+      ) async {
+        await openMap(tester);
+        expect(find.bySemanticsLabel('Bus'), findsNothing);
+        buses.position = _bus(point: next);
+        await tester.pump(tenSeconds);
+        await tester.pump();
+        expect(busPoint(tester), next);
+      });
+
+      testWidgets('without moving the map the parent is looking at', (
+        tester,
+      ) async {
+        buses.position = _bus();
+        await openMap(tester);
+        await tester.drag(find.byType(FlutterMap), const Offset(150, 200));
+        await tester.pumpAndSettle();
+        final controller = tester
+            .widget<RouteMap>(find.byType(RouteMap))
+            .controller!;
+        final center = controller.camera.center;
+
+        buses.position = _bus(point: next);
+        await tester.pump(tenSeconds);
+        await tester.pump();
+
+        expect(busPoint(tester), next);
+        expect(controller.camera.center, center);
+      });
+
+      testWidgets('again after a failure, keeping the last place', (
+        tester,
+      ) async {
+        buses.position = _bus();
+        await openMap(tester);
+
+        buses.failure = BusLocationException('down');
+        await tester.pump(tenSeconds);
+        await tester.pump();
+        expect(busPoint(tester), const LatLng(6.900, 79.880));
+
+        buses
+          ..failure = null
+          ..position = _bus(point: next);
+        await tester.pump(tenSeconds);
+        await tester.pump();
+        expect(busPoint(tester), next);
+      });
+
+      testWidgets('with one question at a time', (tester) async {
+        buses.position = _bus();
+        await openMap(tester);
+        final slow = buses.hold = Completer<void>();
+        await tester.pump(tenSeconds);
+        await tester.pump(tenSeconds);
+        expect(buses.calls, hasLength(2));
+
+        slow.complete();
+        await tester.pump();
+        await tester.pump(tenSeconds);
+        expect(buses.calls, hasLength(3));
+      });
+
+      testWidgets('not in the background, and at once on return', (
+        tester,
+      ) async {
+        await openMap(tester);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pump(const Duration(minutes: 1));
+        expect(buses.calls, hasLength(1));
+
+        for (final state in [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pump();
+        expect(buses.calls, hasLength(2));
+        await tester.pump(tenSeconds);
+        expect(buses.calls, hasLength(3));
+      });
+
+      testWidgets('no longer after the map is closed', (tester) async {
+        await openMap(tester);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        final asked = buses.calls.length;
+        await tester.pump(const Duration(minutes: 1));
+        expect(buses.calls, hasLength(asked));
+      });
     });
 
     testWidgets('no call button without a phone number', (tester) async {
