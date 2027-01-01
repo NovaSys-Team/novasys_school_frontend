@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart'
-    show MapController, Marker, MarkerLayer;
-import 'package:latlong2/latlong.dart' show Distance, LatLng;
+import 'package:flutter_map/flutter_map.dart' show MapController;
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/route_map.dart';
@@ -12,11 +10,11 @@ import '../../auth/widgets/auth_scaffold.dart';
 import '../services/bus_location_api.dart';
 import '../services/child_trip_api.dart';
 import '../services/road_route_api.dart';
+import '../widgets/bus_layer.dart';
 import '../widgets/payment_widgets.dart';
 
-const _busColor = Color(0xFF0A7C70);
-
-/// The bus when its position is no longer live.
+/// The dot beside the age of the bus position.
+const _liveColor = Color(0xFF0A7C70);
 const _oldColor = Color(0xFF6B7B7A);
 
 /// How often the bus position is asked for.
@@ -134,7 +132,10 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     school: _trip.schoolPoint,
                     homeColor: _homeColor,
                     schoolColor: _schoolColor,
-                    layers: [if (_bus case final bus?) _BusLayer(bus)],
+                    layers: [
+                      if (_bus case final bus?)
+                        BusLayer(bus: bus, road: _line, every: _busEvery),
+                    ],
                     alsoInView: [?_bus?.point],
                     interactive: true,
                   ),
@@ -242,9 +243,9 @@ class _LiveMapPageState extends State<LiveMapPage> {
               runSpacing: 6,
               children: [
                 if (_bus != null)
-                  const _Key(color: _busColor, label: 'Bus', square: true),
-                const _Key(color: _homeColor, label: 'Home'),
-                const _Key(color: _schoolColor, label: 'School'),
+                  const _Key(label: 'Bus', sign: BusFromAbove(length: 22)),
+                const _Key(label: 'Home', sign: _Dot(_homeColor)),
+                const _Key(label: 'School', sign: _Dot(_schoolColor)),
               ],
             ),
             const SizedBox(height: 14),
@@ -264,98 +265,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
   }
 }
 
-/// The bus on the map. It slides to each new position in the time until the
-/// next one is asked for, so it seems to drive and not to jump.
-class _BusLayer extends StatefulWidget {
-  const _BusLayer(this.bus);
-
-  final BusPosition bus;
-
-  @override
-  State<_BusLayer> createState() => _BusLayerState();
-}
-
-class _BusLayerState extends State<_BusLayer>
-    with SingleTickerProviderStateMixin {
-  /// Further than a bus drives between two positions. After such a gap, for
-  /// example without signal, sliding would show it racing through houses.
-  static const _tooFarToSlide = 500;
-
-  late final _slide = AnimationController(vsync: this, duration: _busEvery);
-  late LatLng _from = widget.bus.point;
-  late LatLng _to = widget.bus.point;
-
-  LatLng get _shown => LatLng(
-    lerpDouble(_from.latitude, _to.latitude, _slide.value)!,
-    lerpDouble(_from.longitude, _to.longitude, _slide.value)!,
-  );
-
-  @override
-  void didUpdateWidget(_BusLayer old) {
-    super.didUpdateWidget(old);
-    final next = widget.bus.point;
-    if (next == _to) return;
-    final jump =
-        const Distance()(_shown, next) > _tooFarToSlide ||
-        MediaQuery.disableAnimationsOf(context);
-    _from = jump ? next : _shown;
-    _to = next;
-    if (jump) {
-      _slide.value = 1;
-    } else {
-      _slide.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _slide.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _slide,
-    builder: (_, _) => MarkerLayer(markers: [_busMarker(widget.bus, _shown)]),
-  );
-}
-
-Marker _busMarker(BusPosition bus, LatLng point) => Marker(
-  point: point,
-  width: 68,
-  height: 68,
-  child: Semantics(
-    label: 'Bus',
-    child: _EverySecond(
-      builder: (_) {
-        final color = bus.isLive ? _busColor : _oldColor;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .22),
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: Colors.white, width: 3),
-              ),
-              child: const Icon(
-                Icons.directions_bus_outlined,
-                size: 22,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        );
-      },
-    ),
-  ),
-);
-
 /// How old the bus position is, for example "Live · 8s ago". White like the
 /// buttons, as it is on the map too.
 class _SeenPill extends StatelessWidget {
@@ -371,13 +280,13 @@ class _SeenPill extends StatelessWidget {
     borderRadius: BorderRadius.circular(20),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: _EverySecond(
+      child: EverySecond(
         builder: (_) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircleAvatar(
               radius: 4.5,
-              backgroundColor: bus.isLive ? _busColor : _oldColor,
+              backgroundColor: bus.isLive ? _liveColor : _oldColor,
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -395,36 +304,6 @@ class _SeenPill extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Builds its child again every second, for what changes with the age of the
-/// bus position.
-class _EverySecond extends StatefulWidget {
-  const _EverySecond({required this.builder});
-
-  final WidgetBuilder builder;
-
-  @override
-  State<_EverySecond> createState() => _EverySecondState();
-}
-
-class _EverySecondState extends State<_EverySecond> {
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(context);
 }
 
 /// A white square button on the map. The map is always light, so these are
@@ -484,33 +363,35 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-/// What a colour on the map stands for.
+/// What a sign on the map stands for.
 class _Key extends StatelessWidget {
-  const _Key({required this.color, required this.label, this.square = false});
+  const _Key({required this.label, required this.sign});
 
-  final Color color;
   final String label;
-
-  /// The bus is a square on the map, the places are round.
-  final bool square;
+  final Widget sign;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      // The white edge keeps the dark school dot visible in dark mode.
-      Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(square ? 4 : 7),
-          border: Border.all(color: Colors.white),
-        ),
-      ),
+      SizedBox(width: 14, height: 22, child: Center(child: sign)),
       const SizedBox(width: 6),
       Text(label, style: Theme.of(context).textTheme.bodySmall),
     ],
+  );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+
+  final Color color;
+
+  // The white edge keeps the dark school dot visible in dark mode.
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 7,
+    backgroundColor: Colors.white,
+    child: CircleAvatar(radius: 6, backgroundColor: color),
   );
 }
 
