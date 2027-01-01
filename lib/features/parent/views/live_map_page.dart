@@ -17,8 +17,16 @@ import '../widgets/payment_widgets.dart';
 const _liveColor = Color(0xFF0A7C70);
 const _oldColor = Color(0xFF6B7B7A);
 
+/// For weak GPS, the same in light and dark mode.
+const _amber = Color(0xFFC98512);
+const _amberLight = Color(0xFFFFF1DC);
+const _amberInk = Color(0xFF7A4A00);
+
 /// How often the bus position is asked for.
 const _busEvery = Duration(seconds: 5);
+
+/// How often the child's status is asked for. It changes only twice a trip.
+const _statusEvery = Duration(seconds: 15);
 
 /// P04, the live map of one child's running trip: the child's stop, the school,
 /// the road between them and the bus where it was last seen, with the driver
@@ -39,8 +47,15 @@ class _LiveMapPageState extends State<LiveMapPage> {
   final _map = MapController();
   RoadRoute? _road;
   BusPosition? _bus;
+  late ChildTripStatus _status = _trip.status;
+
+  /// What the last answer about the bus said.
+  bool _answered = false;
+  bool _failed = false;
+  bool _ended = false;
 
   Timer? _busTimer;
+  Timer? _statusTimer;
   bool _askingForBus = false;
   late final AppLifecycleListener _lifecycle;
 
@@ -81,33 +96,84 @@ class _LiveMapPageState extends State<LiveMapPage> {
 
   void _followBus() {
     _stopFollowingBus();
+    if (_ended) return;
     _findBus();
+    _findStatus();
     _busTimer = Timer.periodic(_busEvery, (_) => _findBus());
+    _statusTimer = Timer.periodic(_statusEvery, (_) => _findStatus());
   }
 
   /// Nobody sees the map while the app is in the background, so asking then
   /// would only use the parent's battery and data.
-  void _stopFollowingBus() => _busTimer?.cancel();
+  void _stopFollowingBus() {
+    _busTimer?.cancel();
+    _statusTimer?.cancel();
+  }
 
-  /// Without a new position the last one stays, and its label shows its age.
+  /// Without a new position the last one stays, and the map says how old it is.
   Future<void> _findBus() async {
     // On a slow network the last question may still be waiting.
     if (_askingForBus) return;
     _askingForBus = true;
-    final BusPosition? bus;
+    BusPosition? bus;
+    BusLocationException? failure;
     try {
       bus = await busLocations.latest(_trip.tripId);
-    } on BusLocationException {
-      return;
+    } on BusLocationException catch (error) {
+      failure = error;
     } finally {
       _askingForBus = false;
     }
-    if (!mounted || bus == null) return;
-    final first = _bus == null;
-    setState(() => _bus = bus);
+    if (!mounted) return;
+    final first = _bus == null && bus != null;
+    setState(() {
+      _answered = true;
+      _failed = failure != null;
+      _ended = failure?.tripEnded ?? false;
+      // After the trip the bus is no longer the parent's to follow.
+      _bus = _ended ? null : bus ?? _bus;
+    });
+    if (_ended) _stopFollowingBus();
     // The bus may be outside the view of the home and the school. Only the
     // first time, or the map would jump away while the parent looks around.
     if (first) _showWholeWay();
+  }
+
+  /// The driver confirms the child while the parent looks at the map.
+  Future<void> _findStatus() async {
+    final List<ChildTrip> trips;
+    try {
+      trips = await childTrips.running();
+    } on ChildTripException {
+      return; // The last known status stays, and it is asked for again.
+    }
+    for (final trip in trips) {
+      if (mounted &&
+          trip.tripId == _trip.tripId &&
+          trip.childId == _trip.childId) {
+        setState(() => _status = trip.status);
+      }
+    }
+  }
+
+  /// The label at the top of the map. Null until the first answer.
+  (String, GpsSignal)? get _label {
+    if (_ended) return ('Trip ended', GpsSignal.lost);
+    if (_bus case final bus?) return (bus.label, bus.signal);
+    return _answered ? ('Location unavailable', GpsSignal.lost) : null;
+  }
+
+  /// Why there is no live bus. Null when there is one.
+  String? get _notice {
+    if (_ended) return 'This trip has ended.';
+    final bus = _bus;
+    if (bus != null && bus.isLive) return null;
+    // The parent's own connection can be the problem and not the bus.
+    if (_failed) {
+      return 'The bus position can’t be loaded right now. Trying again.';
+    }
+    if (bus != null) return bus.notice;
+    return _answered ? 'The bus has not sent its position yet.' : null;
   }
 
   List<LatLng> get _line => _road?.points ?? const [];
@@ -157,10 +223,13 @@ class _LiveMapPageState extends State<LiveMapPage> {
                               Expanded(
                                 child: Align(
                                   alignment: Alignment.topRight,
-                                  child: switch (_bus) {
-                                    final bus? => _SeenPill(bus),
-                                    null => null,
-                                  },
+                                  child: EverySecond(
+                                    builder: (_) => switch (_label) {
+                                      (final label, final signal) =>
+                                        _SignalPill(label, signal),
+                                      null => const SizedBox.shrink(),
+                                    },
+                                  ),
                                 ),
                               ),
                             ],
@@ -205,6 +274,12 @@ class _LiveMapPageState extends State<LiveMapPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            EverySecond(
+              builder: (_) => switch (_notice) {
+                final notice? => _Notice(notice),
+                null => const SizedBox.shrink(),
+              },
+            ),
             // The status moves below the text when they do not fit side by side.
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -234,7 +309,9 @@ class _LiveMapPageState extends State<LiveMapPage> {
                       ),
                   ],
                 ),
-                _StatusChip(_trip.status),
+                // After the trip it is no longer updated, and "On the bus" would
+                // then be wrong.
+                if (!_ended) _StatusChip(_status),
               ],
             ),
             const SizedBox(height: 14),
@@ -265,41 +342,73 @@ class _LiveMapPageState extends State<LiveMapPage> {
   }
 }
 
-/// How old the bus position is, for example "Live · 8s ago". White like the
+/// How old the bus position is, for example "Live · 8s ago". Light like the
 /// buttons, as it is on the map too.
-class _SeenPill extends StatelessWidget {
-  const _SeenPill(this.bus);
+class _SignalPill extends StatelessWidget {
+  const _SignalPill(this.label, this.signal);
 
-  final BusPosition bus;
+  final String label;
+  final GpsSignal signal;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 2,
-    shadowColor: Colors.black38,
-    borderRadius: BorderRadius.circular(20),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: EverySecond(
-        builder: (_) => Row(
+  Widget build(BuildContext context) {
+    final (background, dot, text) = switch (signal) {
+      GpsSignal.live => (Colors.white, _liveColor, authInk),
+      GpsSignal.weak => (_amberLight, _amber, _amberInk),
+      GpsSignal.lost => (const Color(0xFFE9EEEC), _oldColor, authInk),
+    };
+    return Material(
+      color: background,
+      elevation: 2,
+      shadowColor: Colors.black38,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 4.5,
-              backgroundColor: bus.isLive ? _liveColor : _oldColor,
-            ),
+            CircleAvatar(radius: 4.5, backgroundColor: dot),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                bus.label,
-                style: const TextStyle(
-                  color: authInk,
+                label,
+                style: TextStyle(
+                  color: text,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells the parent why the bus is not live. Read out by a screen reader when
+/// it appears.
+class _Notice extends StatelessWidget {
+  const _Notice(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: _amberLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(
+          color: _amberInk,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ),
