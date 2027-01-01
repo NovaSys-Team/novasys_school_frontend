@@ -450,8 +450,10 @@ void main() {
     });
 
     group('follows the bus', () {
-      const next = LatLng(6.898, 79.870);
-      const tenSeconds = Duration(seconds: 10);
+      const start = LatLng(6.900, 79.880);
+      // About 350 m on, as after a few seconds of driving.
+      const next = LatLng(6.899, 79.877);
+      const every = Duration(seconds: 5);
 
       LatLng busPoint(WidgetTester tester) => tester
           .widgetList<MarkerLayer>(find.byType(MarkerLayer))
@@ -459,18 +461,78 @@ void main() {
           .last
           .point;
 
-      testWidgets('to its new place every 10 seconds', (tester) async {
+      testWidgets('to its new place every 5 seconds', (tester) async {
         buses.position = _bus();
         await openMap(tester);
         buses.position = _bus(point: next);
 
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         await tester.pump();
+        await tester.pump(every);
 
         expect(busPoint(tester), next);
         expect(find.bySemanticsLabel('Bus'), findsOneWidget);
-        await tester.pump(tenSeconds);
         expect(buses.calls, [23, 23, 23]);
+      });
+
+      testWidgets('by sliding, and turning from where it is', (tester) async {
+        buses.position = _bus();
+        await openMap(tester);
+        buses.position = _bus(point: next);
+        await tester.pump(every);
+        await tester.pump();
+        expect(busPoint(tester), start);
+
+        await tester.pump(every ~/ 2);
+        final halfway = busPoint(tester);
+        expect(halfway.latitude, closeTo(6.8995, 1e-4));
+        expect(halfway.longitude, closeTo(79.8785, 1e-4));
+
+        // Back in the app before the slide is over, it is asked for at once.
+        buses.position = _bus();
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pump();
+        await tester.pump();
+        expect(busPoint(tester).longitude, closeTo(halfway.longitude, 1e-4));
+        await tester.pump(every);
+        expect(busPoint(tester), start);
+      });
+
+      testWidgets('at once after a long gap, not through the houses', (
+        tester,
+      ) async {
+        const faraway = LatLng(6.896, 79.860); // more than 2 km
+        buses.position = _bus();
+        await openMap(tester);
+        buses.position = _bus(point: faraway);
+        await tester.pump(every);
+        await tester.pump();
+        expect(busPoint(tester), faraway);
+      });
+
+      testWidgets('without sliding when the phone asks for less motion', (
+        tester,
+      ) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        buses.position = _bus();
+        await openMap(tester);
+        buses.position = _bus(point: next);
+        await tester.pump(every);
+        await tester.pump();
+        expect(busPoint(tester), next);
       });
 
       testWidgets('from its first position, when that comes later', (
@@ -479,7 +541,7 @@ void main() {
         await openMap(tester);
         expect(find.bySemanticsLabel('Bus'), findsNothing);
         buses.position = _bus(point: next);
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         await tester.pump();
         expect(busPoint(tester), next);
       });
@@ -497,8 +559,9 @@ void main() {
         final center = controller.camera.center;
 
         buses.position = _bus(point: next);
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         await tester.pump();
+        await tester.pump(every);
 
         expect(busPoint(tester), next);
         expect(controller.camera.center, center);
@@ -511,15 +574,16 @@ void main() {
         await openMap(tester);
 
         buses.failure = BusLocationException('down');
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         await tester.pump();
-        expect(busPoint(tester), const LatLng(6.900, 79.880));
+        expect(busPoint(tester), start);
 
         buses
           ..failure = null
           ..position = _bus(point: next);
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         await tester.pump();
+        await tester.pump(every);
         expect(busPoint(tester), next);
       });
 
@@ -527,13 +591,13 @@ void main() {
         buses.position = _bus();
         await openMap(tester);
         final slow = buses.hold = Completer<void>();
-        await tester.pump(tenSeconds);
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
+        await tester.pump(every);
         expect(buses.calls, hasLength(2));
 
         slow.complete();
         await tester.pump();
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         expect(buses.calls, hasLength(3));
       });
 
@@ -560,7 +624,7 @@ void main() {
         }
         await tester.pump();
         expect(buses.calls, hasLength(2));
-        await tester.pump(tenSeconds);
+        await tester.pump(every);
         expect(buses.calls, hasLength(3));
       });
 
