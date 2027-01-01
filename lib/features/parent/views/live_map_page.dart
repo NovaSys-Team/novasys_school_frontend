@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' show MapController, Marker;
-import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:flutter_map/flutter_map.dart'
+    show MapController, Marker, MarkerLayer;
+import 'package:latlong2/latlong.dart' show Distance, LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/route_map.dart';
@@ -16,6 +18,9 @@ const _busColor = Color(0xFF0A7C70);
 
 /// The bus when its position is no longer live.
 const _oldColor = Color(0xFF6B7B7A);
+
+/// How often the bus position is asked for.
+const _busEvery = Duration(seconds: 5);
 
 /// P04, the live map of one child's running trip: the child's stop, the school,
 /// the road between them and the bus where it was last seen, with the driver
@@ -37,8 +42,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
   RoadRoute? _road;
   BusPosition? _bus;
 
-  /// How often the bus position is asked for.
-  static const _busEvery = Duration(seconds: 10);
   Timer? _busTimer;
   bool _askingForBus = false;
   late final AppLifecycleListener _lifecycle;
@@ -131,7 +134,8 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     school: _trip.schoolPoint,
                     homeColor: _homeColor,
                     schoolColor: _schoolColor,
-                    markers: [if (_bus case final bus?) _busMarker(bus)],
+                    layers: [if (_bus case final bus?) _BusLayer(bus)],
+                    alsoInView: [?_bus?.point],
                     interactive: true,
                   ),
                   SafeArea(
@@ -260,8 +264,64 @@ class _LiveMapPageState extends State<LiveMapPage> {
   }
 }
 
-Marker _busMarker(BusPosition bus) => Marker(
-  point: bus.point,
+/// The bus on the map. It slides to each new position in the time until the
+/// next one is asked for, so it seems to drive and not to jump.
+class _BusLayer extends StatefulWidget {
+  const _BusLayer(this.bus);
+
+  final BusPosition bus;
+
+  @override
+  State<_BusLayer> createState() => _BusLayerState();
+}
+
+class _BusLayerState extends State<_BusLayer>
+    with SingleTickerProviderStateMixin {
+  /// Further than a bus drives between two positions. After such a gap, for
+  /// example without signal, sliding would show it racing through houses.
+  static const _tooFarToSlide = 500;
+
+  late final _slide = AnimationController(vsync: this, duration: _busEvery);
+  late LatLng _from = widget.bus.point;
+  late LatLng _to = widget.bus.point;
+
+  LatLng get _shown => LatLng(
+    lerpDouble(_from.latitude, _to.latitude, _slide.value)!,
+    lerpDouble(_from.longitude, _to.longitude, _slide.value)!,
+  );
+
+  @override
+  void didUpdateWidget(_BusLayer old) {
+    super.didUpdateWidget(old);
+    final next = widget.bus.point;
+    if (next == _to) return;
+    final jump =
+        const Distance()(_shown, next) > _tooFarToSlide ||
+        MediaQuery.disableAnimationsOf(context);
+    _from = jump ? next : _shown;
+    _to = next;
+    if (jump) {
+      _slide.value = 1;
+    } else {
+      _slide.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _slide,
+    builder: (_, _) => MarkerLayer(markers: [_busMarker(widget.bus, _shown)]),
+  );
+}
+
+Marker _busMarker(BusPosition bus, LatLng point) => Marker(
+  point: point,
   width: 68,
   height: 68,
   child: Semantics(
