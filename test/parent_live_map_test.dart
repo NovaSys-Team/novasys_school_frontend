@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -16,6 +17,7 @@ import 'package:novasys_school_frontend/features/parent/services/bus_location_ap
 import 'package:novasys_school_frontend/features/parent/services/child_trip_api.dart';
 import 'package:novasys_school_frontend/features/parent/services/road_route_api.dart';
 import 'package:novasys_school_frontend/features/parent/views/live_map_page.dart';
+import 'package:novasys_school_frontend/features/parent/widgets/bus_layer.dart';
 
 import 'support/fake_bus_location_api.dart';
 import 'support/fake_child_trip_api.dart';
@@ -415,6 +417,10 @@ void main() {
       buses.position = _bus(age: const Duration(minutes: 12));
       await openMap(tester);
       expect(find.bySemanticsLabel('Bus'), findsOneWidget);
+      expect(
+        tester.widget<BusFromAbove>(find.byType(BusFromAbove).first).live,
+        isFalse,
+      );
       expect(find.text('Last seen · 12 min ago'), findsOneWidget);
       expect(find.textContaining('Live · '), findsNothing);
     });
@@ -507,6 +513,47 @@ void main() {
         expect(busPoint(tester), start);
       });
 
+      testWidgets('around the corner of the road, turning with it', (
+        tester,
+      ) async {
+        // 200 m north, then 200 m east.
+        const corner = LatLng(6.9018, 79.88);
+        roads.route = const RoadRoute(
+          kilometres: .4,
+          minutes: 1,
+          points: [start, corner, LatLng(6.9018, 79.8818)],
+        );
+        double heading() {
+          final turned = tester.widget<Transform>(
+            find
+                .ancestor(
+                  of: find.byType(BusFromAbove).first,
+                  matching: find.byType(Transform),
+                )
+                .first,
+          );
+          return math.atan2(
+            turned.transform.entry(1, 0),
+            turned.transform.entry(0, 0),
+          );
+        }
+
+        buses.position = _bus(point: const LatLng(6.9014, 79.88));
+        await openMap(tester);
+        expect(heading(), closeTo(0, .01)); // north
+
+        buses.position = _bus(point: const LatLng(6.9018, 79.8804));
+        await tester.pump(every);
+        await tester.pump();
+        await tester.pump(every ~/ 2);
+        expect(busPoint(tester).latitude, closeTo(corner.latitude, 1e-5));
+        expect(busPoint(tester).longitude, closeTo(corner.longitude, 1e-5));
+        expect(heading(), closeTo(math.pi / 4, .05));
+
+        await tester.pump(every ~/ 2);
+        expect(heading(), closeTo(math.pi / 2, .01)); // east
+      });
+
       testWidgets('at once after a long gap, not through the houses', (
         tester,
       ) async {
@@ -516,7 +563,9 @@ void main() {
         buses.position = _bus(point: faraway);
         await tester.pump(every);
         await tester.pump();
-        expect(busPoint(tester), faraway);
+        // On the road, which is a few metres beside the GPS position.
+        expect(busPoint(tester).latitude, closeTo(faraway.latitude, 1e-4));
+        expect(busPoint(tester).longitude, closeTo(faraway.longitude, 1e-4));
       });
 
       testWidgets('without sliding when the phone asks for less motion', (
