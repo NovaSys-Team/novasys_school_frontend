@@ -15,9 +15,14 @@ class RouteMap extends StatelessWidget {
     required this.home,
     required this.school,
     this.interactive = false,
+    this.controller,
+    this.homeColor = _teal,
+    this.schoolColor = _coral,
+    this.layers = const [],
+    this.alsoInView = const [],
   });
 
-  /// The road's line, in order.
+  /// The road's line, in order. Empty when it is not known.
   final List<LatLng> points;
   final LatLng home;
   final LatLng school;
@@ -26,8 +31,27 @@ class RouteMap extends StatelessWidget {
   /// map would stop the page from scrolling.
   final bool interactive;
 
+  /// To move the map from outside, for example back to the [wholeWay].
+  final MapController? controller;
+  final Color homeColor;
+  final Color schoolColor;
+
+  /// More map layers, drawn above the two places, such as a moving bus.
+  final List<Widget> layers;
+
+  /// Points the first view must hold besides the way itself.
+  final List<LatLng> alsoInView;
+
   static const _teal = Color(0xFF0A7C70);
   static const _coral = Color(0xFFB64A34);
+
+  /// The view that holds both places and the road between them.
+  static CameraFit wholeWay(LatLng home, LatLng school, List<LatLng> points) =>
+      CameraFit.coordinates(
+        coordinates: [home, school, ...points],
+        padding: const EdgeInsets.fromLTRB(36, 44, 36, 36),
+        maxZoom: 16,
+      );
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -35,12 +59,9 @@ class RouteMap extends StatelessWidget {
       FlutterMap(
         // A new route needs a new view of the whole way.
         key: ValueKey((home, school, points.length)),
+        mapController: controller,
         options: MapOptions(
-          initialCameraFit: CameraFit.coordinates(
-            coordinates: [home, school, ...points],
-            padding: const EdgeInsets.fromLTRB(36, 44, 36, 36),
-            maxZoom: 16,
-          ),
+          initialCameraFit: wholeWay(home, school, [...points, ...alsoInView]),
           minZoom: 3,
           maxZoom: 19,
           backgroundColor: const Color(0xFFEEF1EC),
@@ -52,23 +73,25 @@ class RouteMap extends StatelessWidget {
         ),
         children: [
           const MapTiles(),
-          PolylineLayer(
-            polylines: [
-              Polyline(
-                points: points,
-                strokeWidth: 5,
-                color: _teal,
-                borderStrokeWidth: 2,
-                borderColor: Colors.white,
-              ),
-            ],
-          ),
+          if (points.isNotEmpty)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: points,
+                  strokeWidth: 5,
+                  color: _teal,
+                  borderStrokeWidth: 2,
+                  borderColor: Colors.white,
+                ),
+              ],
+            ),
           MarkerLayer(
             markers: [
-              _marker(home, 'Home', Icons.home, _teal),
-              _marker(school, 'School', Icons.school, _coral),
+              _marker(home, 'Home', Icons.home, homeColor),
+              _marker(school, 'School', Icons.school, schoolColor),
             ],
           ),
+          ...layers,
         ],
       ),
       Positioned(
