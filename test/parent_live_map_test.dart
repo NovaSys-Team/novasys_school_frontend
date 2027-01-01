@@ -11,16 +11,24 @@ import 'package:novasys_school_frontend/app/router.dart';
 import 'package:novasys_school_frontend/core/widgets/route_map.dart';
 import 'package:novasys_school_frontend/features/auth/controllers/demo_auth_controller.dart';
 import 'package:novasys_school_frontend/features/auth/models/email_verification.dart';
+import 'package:novasys_school_frontend/features/parent/services/bus_location_api.dart';
 import 'package:novasys_school_frontend/features/parent/services/child_trip_api.dart';
 import 'package:novasys_school_frontend/features/parent/services/road_route_api.dart';
 import 'package:novasys_school_frontend/features/parent/views/live_map_page.dart';
 
+import 'support/fake_bus_location_api.dart';
 import 'support/fake_child_trip_api.dart';
 import 'support/fake_road_route_api.dart';
 import 'support/sign_in.dart';
 
 const _home = LatLng(6.9034, 79.8994);
 const _school = LatLng(6.8953, 79.8563);
+
+/// A bus between the two places, seen [age] ago.
+BusPosition _bus({
+  Duration age = const Duration(seconds: 8),
+  LatLng point = const LatLng(6.900, 79.880),
+}) => BusPosition(point: point, ageOnArrival: age);
 
 const _road = RoadRoute(
   kilometres: 7.0,
@@ -163,20 +171,126 @@ void main() {
     });
   });
 
+  group('BusLocationApi', () {
+    (BusLocationApi, _Replies) apiAnswering(int status, Object body) {
+      final replies = _Replies(status, body);
+      final dio = Dio(BaseOptions(baseUrl: 'http://test'))
+        ..httpClientAdapter = replies;
+      return (BusLocationApi(dio: dio), replies);
+    }
+
+    Map<String, Object> reply({required String seen, required String now}) => {
+      'success': true,
+      'timestamp': now,
+      'data': {
+        'tripId': 23,
+        'latitude': 6.9,
+        'longitude': 79.88,
+        'timestamp': seen,
+        'live': true,
+      },
+    };
+
+    test('reads the position and its age by the server clock', () async {
+      // Years from the clock of this computer, which must not matter.
+      final (api, replies) = apiAnswering(
+        200,
+        reply(seen: '2020-01-01T07:00:00', now: '2020-01-01T07:00:08.5'),
+      );
+
+      final bus = (await api.latest(23))!;
+
+      expect(replies.sent!.path, '/api/tracking/trips/23/location/latest');
+      expect(bus.point, const LatLng(6.9, 79.88));
+      expect(bus.isLive, isTrue);
+      expect(bus.label, startsWith('Live · '));
+      expect(bus.age.inSeconds, inInclusiveRange(8, 15));
+    });
+
+    test('a position from the near future counts as new', () async {
+      final (api, _) = apiAnswering(
+        200,
+        reply(seen: '2020-01-01T07:00:20', now: '2020-01-01T07:00:00'),
+      );
+      expect((await api.latest(23))!.age.inSeconds, lessThan(8));
+    });
+
+    test('no position yet is not a failure', () async {
+      final (api, _) = apiAnswering(404, {
+        'success': false,
+        'message': 'No location data for trip 23',
+      });
+      expect(await api.latest(23), isNull);
+    });
+
+    test('passes on the backend message', () async {
+      final (api, _) = apiAnswering(409, {
+        'success': false,
+        'message': 'This trip is not running.',
+      });
+      await expectLater(
+        api.latest(23),
+        throwsA(
+          isA<BusLocationException>().having(
+            (error) => error.message,
+            'message',
+            'This trip is not running.',
+          ),
+        ),
+      );
+    });
+
+    test('a reply without a time is refused', () async {
+      final (api, _) = apiAnswering(200, {
+        'success': true,
+        'timestamp': '2020-01-01T07:00:00',
+        'data': {'latitude': 6.9, 'longitude': 79.88},
+      });
+      await expectLater(api.latest(23), throwsA(isA<BusLocationException>()));
+    });
+  });
+
+  group('BusPosition', () {
+    test('is live for 30 seconds', () {
+      expect(_bus(age: const Duration(seconds: 25)).isLive, isTrue);
+      expect(_bus(age: const Duration(seconds: 31)).isLive, isFalse);
+    });
+
+    test('grows old while it is on the screen', () {
+      final bus = BusPosition(
+        point: _home,
+        ageOnArrival: const Duration(seconds: 8),
+        receivedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+      expect(bus.isLive, isFalse);
+      expect(bus.label, 'Last seen · 5 min ago');
+    });
+
+    test('says how long ago in words', () {
+      expect(_bus(age: const Duration(seconds: 45)).label, endsWith('45s ago'));
+      expect(_bus(age: const Duration(hours: 2)).label, endsWith('2 h ago'));
+      expect(_bus(age: const Duration(hours: 30)).label, endsWith('1 day ago'));
+      expect(_bus(age: const Duration(days: 3)).label, endsWith('3 days ago'));
+    });
+  });
+
   group('the live map', () {
     late FakeChildTripApi trips;
     late FakeRoadRouteApi roads;
+    late FakeBusLocationApi buses;
 
     setUp(() async {
       demoAuth.reset();
       await signInAs(ProfileRole.parent);
       trips = useFakeChildTrips([_trip()]);
       roads = useFakeRoadRoutes(route: _road);
+      buses = useFakeBusLocations();
     });
     tearDown(() {
       demoAuth.reset();
       childTrips = ChildTripApi();
       roadRoutes = RoadRouteApi();
+      busLocations = BusLocationApi();
     });
 
     Future<void> openHome(WidgetTester tester) async {
@@ -280,6 +394,60 @@ void main() {
       expect(find.textContaining('km by road'), findsNothing);
     });
 
+    testWidgets('shows the bus where it was last seen', (tester) async {
+      buses.position = _bus();
+      await openMap(tester);
+
+      expect(buses.calls, [23]);
+      final marker = tester
+          .widgetList<MarkerLayer>(find.byType(MarkerLayer))
+          .expand((layer) => layer.markers)
+          .last;
+      expect(marker.point, const LatLng(6.900, 79.880));
+      expect(find.bySemanticsLabel('Bus'), findsOneWidget);
+      expect(find.textContaining('Live · '), findsOneWidget);
+      expect(find.text('Bus'), findsOneWidget);
+      expect(find.textContaining('driver’s phone GPS'), findsOneWidget);
+    });
+
+    testWidgets('an old position is never called live', (tester) async {
+      buses.position = _bus(age: const Duration(minutes: 12));
+      await openMap(tester);
+      expect(find.bySemanticsLabel('Bus'), findsOneWidget);
+      expect(find.text('Last seen · 12 min ago'), findsOneWidget);
+      expect(find.textContaining('Live · '), findsNothing);
+    });
+
+    testWidgets('a bus outside the way is brought into view', (tester) async {
+      const faraway = LatLng(6.990, 79.960);
+      buses.position = _bus(point: faraway);
+      await openMap(tester);
+      final camera = tester
+          .widget<RouteMap>(find.byType(RouteMap))
+          .controller!
+          .camera;
+      for (final place in [faraway, _home, _school]) {
+        expect(camera.visibleBounds.contains(place), isTrue);
+      }
+    });
+
+    testWidgets('without a position the map has no bus', (tester) async {
+      await openMap(tester);
+      expect(buses.calls, [23]);
+      expect(find.bySemanticsLabel('Bus'), findsNothing);
+      expect(find.textContaining('ago'), findsNothing);
+      expect(find.text('Bus'), findsNothing);
+      expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    });
+
+    testWidgets('a failed position leaves the rest of the map', (tester) async {
+      buses.failure = BusLocationException('down');
+      await openMap(tester);
+      expect(find.bySemanticsLabel('Bus'), findsNothing);
+      expect(find.text('7.0 km by road'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('no call button without a phone number', (tester) async {
       trips.trips = [_trip(phone: null)];
       await openMap(tester);
@@ -320,6 +488,7 @@ void main() {
     });
 
     testWidgets('fits a small phone with large text', (tester) async {
+      buses.position = _bus(age: const Duration(minutes: 12));
       await openMap(tester);
       await tester.binding.setSurfaceSize(const Size(320, 568));
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
