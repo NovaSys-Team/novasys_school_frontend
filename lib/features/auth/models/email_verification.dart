@@ -1,6 +1,14 @@
 enum EmailVerificationPurpose { registration, passwordRecovery }
 
-enum ProfileRole { parent, driver }
+enum ProfileRole {
+  parent('PARENT'),
+  driver('DRIVER');
+
+  const ProfileRole(this.apiName);
+
+  /// What the backend calls this role.
+  final String apiName;
+}
 
 class EmailVerification {
   const EmailVerification({

@@ -69,8 +69,7 @@ class DemoAuthController extends ChangeNotifier {
   /// The backend login token for this session.
   String? get token => _token;
   bool get hasSession => _hasSession;
-  bool get canAccessDriver =>
-      hasSession && role == ProfileRole.driver;
+  bool get canAccessDriver => hasSession && role == ProfileRole.driver;
   String get landingRoute => !hasSession
       ? AppRoutes.welcome
       : role == ProfileRole.parent
@@ -209,7 +208,7 @@ class DemoAuthController extends ChangeNotifier {
   /// GET /api/parent/me, so the home screen shows their real name, and their
   /// token is saved so the next app start skips the sign-in screen.
   Future<void> _startSession(LoginResult login) async {
-    final isParent = login.role == 'PARENT';
+    final isParent = login.role == ProfileRole.parent.apiName;
     if (!isParent) {
       _applySession(
         token: login.token,
@@ -475,10 +474,7 @@ class DemoAuthController extends ChangeNotifier {
           'Continue with Google again.';
     }
     try {
-      final reply = await _api.google(
-        idToken: idToken,
-        role: role == ProfileRole.parent ? 'PARENT' : 'DRIVER',
-      );
+      final reply = await _api.google(idToken: idToken, role: role.apiName);
       if (reply is! GoogleLoggedIn) {
         return 'The server did not create the account. Please try again.';
       }
@@ -527,7 +523,7 @@ class DemoAuthController extends ChangeNotifier {
         email: details.email,
         password: password,
         phone: mobile.trim(),
-        role: role == ProfileRole.parent ? 'PARENT' : 'DRIVER',
+        role: role.apiName,
       );
       final login = await _api.login(email: details.email, password: password);
       this.photo = photo;

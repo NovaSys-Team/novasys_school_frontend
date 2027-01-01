@@ -141,10 +141,7 @@ class _ChildCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        child.fullName,
-                        style: theme.textTheme.titleMedium,
-                      ),
+                      Text(child.fullName, style: theme.textTheme.titleMedium),
                       if (where.isNotEmpty)
                         Text(where, style: theme.textTheme.bodySmall),
                       Text(
