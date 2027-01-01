@@ -37,17 +37,29 @@ class _LiveMapPageState extends State<LiveMapPage> {
   RoadRoute? _road;
   BusPosition? _bus;
 
+  /// How often the bus position is asked for.
+  static const _busEvery = Duration(seconds: 10);
+  Timer? _busTimer;
+  bool _askingForBus = false;
+  late final AppLifecycleListener _lifecycle;
+
   ChildTrip get _trip => widget.trip;
 
   @override
   void initState() {
     super.initState();
     _findRoad();
-    _findBus();
+    _followBus();
+    _lifecycle = AppLifecycleListener(
+      onResume: _followBus,
+      onPause: _stopFollowingBus,
+    );
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _stopFollowingBus();
     _map.dispose();
     super.dispose();
   }
@@ -66,18 +78,35 @@ class _LiveMapPageState extends State<LiveMapPage> {
     }
   }
 
-  /// Without a position the map simply has no bus.
+  void _followBus() {
+    _stopFollowingBus();
+    _findBus();
+    _busTimer = Timer.periodic(_busEvery, (_) => _findBus());
+  }
+
+  /// Nobody sees the map while the app is in the background, so asking then
+  /// would only use the parent's battery and data.
+  void _stopFollowingBus() => _busTimer?.cancel();
+
+  /// Without a new position the last one stays, and its label shows its age.
   Future<void> _findBus() async {
+    // On a slow network the last question may still be waiting.
+    if (_askingForBus) return;
+    _askingForBus = true;
     final BusPosition? bus;
     try {
       bus = await busLocations.latest(_trip.tripId);
     } on BusLocationException {
       return;
+    } finally {
+      _askingForBus = false;
     }
     if (!mounted || bus == null) return;
+    final first = _bus == null;
     setState(() => _bus = bus);
-    // The bus may be outside the view of the home and the school.
-    _showWholeWay();
+    // The bus may be outside the view of the home and the school. Only the
+    // first time, or the map would jump away while the parent looks around.
+    if (first) _showWholeWay();
   }
 
   List<LatLng> get _line => _road?.points ?? const [];
