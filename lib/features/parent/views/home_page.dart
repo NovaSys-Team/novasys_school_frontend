@@ -7,6 +7,7 @@ import '../../auth/widgets/auth_scaffold.dart';
 import '../controllers/driver_search_controller.dart';
 import '../widgets/driver_search_widgets.dart';
 import '../widgets/payment_widgets.dart';
+import '../widgets/running_trips.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -39,6 +40,7 @@ class HomePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        const RunningTrips(),
         ListenableBuilder(
           listenable: parentDriverSearch,
           builder: (context, _) {
