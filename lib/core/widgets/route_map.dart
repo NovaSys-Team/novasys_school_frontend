@@ -18,6 +18,7 @@ class RouteMap extends StatelessWidget {
     this.controller,
     this.homeColor = _teal,
     this.schoolColor = _coral,
+    this.markers = const [],
   });
 
   /// The road's line, in order. Empty when it is not known.
@@ -33,6 +34,9 @@ class RouteMap extends StatelessWidget {
   final MapController? controller;
   final Color homeColor;
   final Color schoolColor;
+
+  /// More things on the map, drawn above the two places, such as a bus.
+  final List<Marker> markers;
 
   static const _teal = Color(0xFF0A7C70);
   static const _coral = Color(0xFFB64A34);
@@ -53,7 +57,10 @@ class RouteMap extends StatelessWidget {
         key: ValueKey((home, school, points.length)),
         mapController: controller,
         options: MapOptions(
-          initialCameraFit: wholeWay(home, school, points),
+          initialCameraFit: wholeWay(home, school, [
+            ...points,
+            for (final marker in markers) marker.point,
+          ]),
           minZoom: 3,
           maxZoom: 19,
           backgroundColor: const Color(0xFFEEF1EC),
@@ -81,6 +88,7 @@ class RouteMap extends StatelessWidget {
             markers: [
               _marker(home, 'Home', Icons.home, homeColor),
               _marker(school, 'School', Icons.school, schoolColor),
+              ...markers,
             ],
           ),
         ],
