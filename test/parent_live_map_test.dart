@@ -31,7 +31,11 @@ const _school = LatLng(6.8953, 79.8563);
 BusPosition _bus({
   Duration age = const Duration(seconds: 8),
   LatLng point = const LatLng(6.900, 79.880),
-}) => BusPosition(point: point, ageOnArrival: age);
+}) => BusPosition(
+  point: point,
+  seenAt: DateTime(2027, 1, 1, 7, 2),
+  ageOnArrival: age,
+);
 
 const _road = RoadRoute(
   kilometres: 7.0,
@@ -40,13 +44,14 @@ const _road = RoadRoute(
 );
 
 ChildTrip _trip({
+  int childId = 1,
   String name = 'Sanuli Perera',
   bool toSchool = true,
   ChildTripStatus status = ChildTripStatus.expected,
   String? phone = '0771234567',
 }) => ChildTrip(
   tripId: 23,
-  childId: 1,
+  childId: childId,
   childName: name,
   toSchool: toSchool,
   status: status,
@@ -207,6 +212,7 @@ void main() {
       expect(bus.point, const LatLng(6.9, 79.88));
       expect(bus.isLive, isTrue);
       expect(bus.label, startsWith('Live · '));
+      expect(bus.seenAt, DateTime(2020, 1, 1, 7));
       expect(bus.age.inSeconds, inInclusiveRange(8, 15));
     });
 
@@ -234,11 +240,13 @@ void main() {
       await expectLater(
         api.latest(23),
         throwsA(
-          isA<BusLocationException>().having(
-            (error) => error.message,
-            'message',
-            'This trip is not running.',
-          ),
+          isA<BusLocationException>()
+              .having(
+                (error) => error.message,
+                'message',
+                'This trip is not running.',
+              )
+              .having((error) => error.tripEnded, 'tripEnded', isTrue),
         ),
       );
     });
@@ -262,18 +270,40 @@ void main() {
     test('grows old while it is on the screen', () {
       final bus = BusPosition(
         point: _home,
+        seenAt: DateTime(2027, 1, 1, 7, 2),
         ageOnArrival: const Duration(seconds: 8),
         receivedAt: DateTime.now().subtract(const Duration(minutes: 5)),
       );
       expect(bus.isLive, isFalse);
-      expect(bus.label, 'Last seen · 5 min ago');
+      expect(bus.signal, GpsSignal.lost);
     });
 
-    test('says how long ago in words', () {
-      expect(_bus(age: const Duration(seconds: 45)).label, endsWith('45s ago'));
-      expect(_bus(age: const Duration(hours: 2)).label, endsWith('2 h ago'));
-      expect(_bus(age: const Duration(hours: 30)).label, endsWith('1 day ago'));
-      expect(_bus(age: const Duration(days: 3)).label, endsWith('3 days ago'));
+    test('is weak after 30 seconds and lost after 2 minutes', () {
+      final weak = _bus(age: const Duration(seconds: 45));
+      expect(weak.signal, GpsSignal.weak);
+      expect(weak.label, 'Updated 45s ago');
+      expect(weak.notice, 'Weak GPS signal. The bus may be further along.');
+      expect(_bus(age: const Duration(seconds: 90)).label, 'Updated 1 min ago');
+
+      final lost = _bus(age: const Duration(minutes: 2));
+      expect(lost.signal, GpsSignal.lost);
+      expect(lost.label, 'Location unavailable');
+      expect(
+        lost.notice,
+        'No location since 07:02. Showing last known position.',
+      );
+      expect(_bus().notice, isNull);
+    });
+
+    test('names the day when it was not today', () {
+      expect(
+        _bus(age: const Duration(hours: 20)).notice,
+        'No location since 1 Jan, 07:02. Showing last known position.',
+      );
+      expect(
+        _bus(age: const Duration(days: 31)).notice,
+        startsWith('No location since 1 Jan, 07:02.'),
+      );
     });
   });
 
@@ -421,7 +451,7 @@ void main() {
         tester.widget<BusFromAbove>(find.byType(BusFromAbove).first).live,
         isFalse,
       );
-      expect(find.text('Last seen · 12 min ago'), findsOneWidget);
+      expect(find.text('Location unavailable'), findsOneWidget);
       expect(find.textContaining('Live · '), findsNothing);
     });
 
@@ -684,6 +714,114 @@ void main() {
         final asked = buses.calls.length;
         await tester.pump(const Duration(minutes: 1));
         expect(buses.calls, hasLength(asked));
+      });
+    });
+
+    group('tells the parent', () {
+      const every = Duration(seconds: 5);
+
+      testWidgets('nothing while the bus is live', (tester) async {
+        buses.position = _bus();
+        await openMap(tester);
+        expect(find.textContaining('GPS signal'), findsNothing);
+        expect(find.textContaining('No location'), findsNothing);
+      });
+
+      testWidgets('that GPS is weak', (tester) async {
+        buses.position = _bus(age: const Duration(seconds: 50));
+        await openMap(tester);
+        expect(
+          find.text('Weak GPS signal. The bus may be further along.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Updated 5'), findsOneWidget);
+      });
+
+      testWidgets('that the bus is live again', (tester) async {
+        buses.position = _bus(age: const Duration(minutes: 12));
+        await openMap(tester);
+        expect(find.text('Location unavailable'), findsOneWidget);
+
+        buses.position = _bus();
+        await tester.pump(every);
+        await tester.pump();
+        expect(find.text('Location unavailable'), findsNothing);
+        expect(find.textContaining('No location'), findsNothing);
+        expect(find.textContaining('Live · '), findsOneWidget);
+      });
+
+      testWidgets('that the bus has not sent a position yet', (tester) async {
+        await openMap(tester);
+        expect(find.text('Location unavailable'), findsOneWidget);
+        expect(
+          find.text('The bus has not sent its position yet.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('nothing before the first answer', (tester) async {
+        final slow = buses.hold = Completer<void>();
+        await openMap(tester);
+        expect(find.text('Location unavailable'), findsNothing);
+        expect(find.textContaining('has not sent'), findsNothing);
+        slow.complete();
+        await tester.pump();
+      });
+
+      testWidgets('that loading failed, and does not blame GPS', (
+        tester,
+      ) async {
+        buses.position = _bus(age: const Duration(seconds: 50));
+        await openMap(tester);
+        buses.failure = BusLocationException('down');
+        await tester.pump(every);
+        await tester.pump();
+        expect(
+          find.text(
+            'The bus position can’t be loaded right now. Trying again.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('GPS signal'), findsNothing);
+        expect(find.bySemanticsLabel('Bus'), findsOneWidget);
+      });
+
+      testWidgets('that the trip has ended, and stops asking', (tester) async {
+        trips.trips = [_trip(status: ChildTripStatus.boarded)];
+        buses.position = _bus();
+        await openMap(tester);
+        expect(find.text('On the bus'), findsOneWidget);
+
+        buses.failure = BusLocationException('over', tripEnded: true);
+        await tester.pump(every);
+        await tester.pump();
+
+        expect(find.text('Trip ended'), findsOneWidget);
+        expect(find.text('This trip has ended.'), findsOneWidget);
+        expect(find.bySemanticsLabel('Bus'), findsNothing);
+        expect(find.text('On the bus'), findsNothing);
+        final asked = (buses.calls.length, trips.calls);
+        await tester.pump(const Duration(minutes: 1));
+        expect((buses.calls.length, trips.calls), asked);
+      });
+
+      testWidgets('when the driver confirms their own child', (tester) async {
+        await openMap(tester);
+        expect(find.text('Not on the bus yet'), findsOneWidget);
+
+        trips.trips = [
+          _trip(status: ChildTripStatus.boarded),
+          _trip(childId: 2, status: ChildTripStatus.absent), // a brother
+        ];
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pump();
+        expect(find.text('On the bus'), findsOneWidget);
+
+        // A failed question keeps the last known status.
+        trips.failure = ChildTripException('down');
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pump();
+        expect(find.text('On the bus'), findsOneWidget);
       });
     });
 

@@ -13,8 +13,12 @@ class FakeChildTripApi extends ChildTripApi {
   /// When set, every call fails with this.
   ChildTripException? failure;
 
+  /// How often the trips were asked for.
+  int calls = 0;
+
   @override
   Future<List<ChildTrip>> running() async {
+    calls++;
     if (failure case final error?) throw error;
     return trips;
   }
