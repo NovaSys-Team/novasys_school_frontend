@@ -28,11 +28,24 @@ class GoogleAuth {
       'Google sign-in is not set up in this build of the app. Run it with '
       '--dart-define=NOVA_GOOGLE_SERVER_CLIENT_ID=<your Google Web client ID>.';
 
+  /// Every Google client ID ends with this.
+  static const _clientIdSuffix = '.apps.googleusercontent.com';
+
+  static const invalidClientId =
+      'The Google client ID in this build of the app is not valid. The value '
+      'of --dart-define=NOVA_GOOGLE_SERVER_CLIENT_ID must end in '
+      '$_clientIdSuffix.';
+
   /// Returns a Google ID token, or null when the user cancelled (closed the
   /// Google window). Throws a [GoogleAuthException] with a message for the
   /// user when Google sign-in did not work.
   Future<String?> signIn() async {
     if (_clientId.isEmpty) throw GoogleAuthException(notConfigured);
+    // Catches a mistyped shell variable, which would otherwise reach Google
+    // and come back as "invalid_client".
+    if (!_clientId.endsWith(_clientIdSuffix)) {
+      throw GoogleAuthException(invalidClientId);
+    }
     final google = GoogleSignIn.instance;
     try {
       await (_initialized ??= google.initialize(
