@@ -305,7 +305,7 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
         icon: Icons.shield_outlined,
         label: 'Documents',
         value: _documentsText(verificationController.status),
-        onTap: () => context.push(AppRoutes.driverVerifyDocuments),
+        onTap: () => context.push(AppRoutes.driverDocuments),
       ),
       _row(
         icon: Icons.account_balance_outlined,
